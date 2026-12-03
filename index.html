@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Qwen3.6-35B-A3B Design-Eval 评测榜单</title>
+<style>
+  :root {
+    --bg: #f6f8fb;
+    --card: #ffffff;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #64748b;
+    --primary: #2563eb;
+    --ours-bg: #f0f7ff;
+    --ours-border: #3b82f6;
+    --best-text: #047857;
+    --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 20px 24px 48px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+  .container { max-width: 1580px; margin: 0 auto; }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
+  .subtitle { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .meta-pill {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-size: 12px;
+    color: var(--muted);
+    box-shadow: var(--shadow);
+  }
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .kpi {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    box-shadow: var(--shadow);
+  }
+  .kpi-label { font-size: 12px; color: var(--muted); }
+  .kpi-val { font-size: 22px; font-weight: 700; margin-top: 4px; }
+  .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 2px; word-break: break-all; }
+  .controls {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 16px;
+    margin-bottom: 14px;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .tabs, .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .tab-btn, .filter-btn {
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--text);
+    padding: 6px 13px;
+    border-radius: 7px;
+    font-size: 13px;
+    cursor: pointer;
+    font-weight: 500;
+    transition: all 0.12s;
+  }
+  .tab-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .filter-btn.active { background: #1e293b; border-color: #1e293b; color: #fff; }
+  .tab-btn:hover:not(.active), .filter-btn:hover:not(.active) { background: #f1f5f9; }
+  .search-box {
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 6px 11px;
+    font-size: 13px;
+    min-width: 220px;
+    outline: none;
+  }
+  .search-box:focus { border-color: var(--primary); }
+  .toggle-wrap { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text); cursor: pointer; user-select: none; }
+  .table-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  .table-scroll { overflow-x: auto; max-height: 76vh; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #f8fafc;
+    border-bottom: 2px solid var(--border);
+    padding: 10px 10px;
+    text-align: right;
+    font-weight: 600;
+    color: #334155;
+    cursor: pointer;
+    user-select: none;
+  }
+  thead th.left { text-align: left; }
+  thead th:hover { background: #eef2f7; }
+  thead th .sort-ind { font-size: 10px; margin-left: 4px; color: var(--primary); }
+  tbody td {
+    padding: 8px 10px;
+    border-bottom: 1px solid #f1f5f9;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  tbody td.left { text-align: left; }
+  tbody tr:hover { background: #f8fafc; }
+  tbody tr.ours-row { background: var(--ours-bg); }
+  tbody tr.ours-row:hover { background: #e3f0ff; }
+  tbody tr.ours-row td:first-child { box-shadow: inset 3px 0 0 var(--ours-border); }
+  tbody tr.baseline-row { background: #fafafa; color: var(--muted); }
+  .model-name { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; font-weight: 500; }
+  .badge {
+    display: inline-block;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    vertical-align: middle;
+  }
+  .b-dsb { background: #dbeafe; color: #1d4ed8; }
+  .b-glmb { background: #f3e8ff; color: #7e22ce; }
+  .b-dsglmb { background: #ffedd5; color: #c2410c; }
+  .b-dso { background: #dcfce7; color: #15803d; }
+  .b-glmo { background: #fce7f3; color: #be185d; }
+  .b-base { background: #e2e8f0; color: #334155; }
+  .b-ref { background: #f1f5f9; color: #475569; }
+  .b-256k { background: #fef3c7; color: #92400e; }
+  .b-128k { background: #f1f5f9; color: #64748b; }
+  .score-main { font-weight: 700; color: #0f172a; }
+  .score-nt { color: #0284c7; font-size: 12px; }
+  .trunc-hi { color: #dc2626; font-weight: 600; }
+  .trunc-mid { color: #d97706; font-weight: 600; }
+  .trunc-zero { color: #16a34a; }
+  .chart-panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 20px;
+    box-shadow: var(--shadow);
+  }
+  .chart-toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 14px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12.5px; margin-top: 10px; }
+  .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+  .swatch { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+  .pending-section {
+    margin-top: 18px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    box-shadow: var(--shadow);
+  }
+  .pending-section h3 { margin: 0 0 8px; font-size: 14px; }
+  .pending-list { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pending-chip {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  .note { font-size: 12px; color: var(--muted); margin-top: 10px; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <h1>Qwen3.6-35B-A3B Design-Eval 完整评测榜单</h1>
+      <div class="subtitle">官方 343 题榜单（四领域 97 题 + Game+3D 246 题），按六领域等权均分排序；我方模型同步展示 <strong>含截断 / 去截断</strong> 双口径</div>
+    </div>
+    <div class="meta-pill" id="updatedPill"></div>
+  </header>
+
+  <div class="kpi-grid" id="kpiGrid"></div>
+
+  <div class="controls">
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="all" id="tabAll">完整总榜</button>
+      <button class="tab-btn" data-tab="ours" id="tabOurs">我方模型榜单</button>
+      <button class="tab-btn" data-tab="ref" id="tabRef">参考模型榜单</button>
+      <button class="tab-btn" data-tab="chart">训练曲线对比</button>
+    </div>
+    <div class="filters">
+      <input type="text" id="searchInput" class="search-box" placeholder="搜索模型名或数据集..." />
+      <select id="datasetFilter" class="filter-btn">
+        <option value="ALL">全部数据集</option>
+        <option value="deepseek_balanced">deepseek_balanced</option>
+        <option value="glm_balanced">glm_balanced</option>
+        <option value="deepseek_glm_balanced">deepseek_glm_balanced</option>
+        <option value="deepseek_original">deepseek_original</option>
+        <option value="glm_original">glm_original</option>
+        <option value="base">base</option>
+        <option value="reference">仅参考模型</option>
+      </select>
+      <select id="ctxFilter" class="filter-btn">
+        <option value="ALL">全部长度</option>
+        <option value="128K">128K</option>
+        <option value="256K">256K</option>
+      </select>
+      <label class="toggle-wrap">
+        <input type="checkbox" id="showDual" checked /> 显示去截断分
+      </label>
+    </div>
+  </div>
+
+  <div class="table-card" id="tableView">
+    <div class="table-scroll">
+      <table id="boardTable">
+        <thead id="tableHead"></thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="chart-panel hidden" id="chartView">
+    <div class="chart-toolbar">
+      <strong>纵轴口径：</strong>
+      <button class="filter-btn active" data-ymode="combined">官方综合分（含截断）</button>
+      <button class="filter-btn" data-ymode="nt_combined">去截断综合分</button>
+      <strong style="margin-left:12px;">横轴：</strong>
+      <button class="filter-btn active" data-xmode="tokens_m">训练监督 Token (M)</button>
+      <button class="filter-btn" data-xmode="samples_k">训练样本数 (k)</button>
+      <button class="filter-btn" data-xmode="step">训练步数 (Step)</button>
+    </div>
+    <div id="chartContainer"></div>
+    <div class="legend" id="chartLegend"></div>
+  </div>
+
+  <div class="pending-section" id="pendingSection"></div>
+  <div class="note">注：综合分 = 六领域（Website、UI、DataViz、SVG、Game、3D）各自均分的等权平均；官方排名不含 gpt-4o。每次有新模型完成判分后自动刷新。</div>
+</div>
+
+<script>
+const DATA = {"updated_at": "2026-12-03 16:35:41 SGT", "total_ranked": 70, "ours_count": 26, "ref_count": 44, "registered_count": 36, "pending_count": 10, "pending": [{"model": "q36_deepseek_balanced_step3905", "dataset": "deepseek_balanced", "step": 3905, "tokens_m": 4000.2, "samples_k": 73.4, "tag": "tokens_4000M", "ctx": "128K"}, {"model": "q36_deepseek_balanced_step4252", "dataset": "deepseek_balanced", "step": 4252, "tokens_m": 4355.6, "samples_k": 80.0, "tag": "samples_80000", "ctx": "128K"}, {"model": "q36_glm_balanced_step2811", "dataset": "glm_balanced", "step": 2811, "tokens_m": 2401.7, "samples_k": 30.0, "tag": "samples_30000", "ctx": "256K"}, {"model": "q36_glm_balanced_step3512", "dataset": "glm_balanced", "step": 3512, "tokens_m": 3000.6, "samples_k": 37.5, "tag": "tokens_3000M", "ctx": "256K"}, {"model": "q36_glm_balanced_step3744", "dataset": "glm_balanced", "step": 3744, "tokens_m": 3199.1, "samples_k": 40.0, "tag": "samples_40000", "ctx": "256K"}, {"model": "q36_deepseek_glm_balanced_step2975", "dataset": "deepseek_glm_balanced", "step": 2975, "tokens_m": 3000.4, "samples_k": 44.6, "tag": "tokens_3000M", "ctx": "128K"}, {"model": "q36_deepseek_original_step1587", "dataset": "deepseek_original", "step": 1587, "tokens_m": 1609.2, "samples_k": 30.0, "tag": "samples_30000", "ctx": "128K"}, {"model": "q36_deepseek_original_step1973", "dataset": "deepseek_original", "step": 1973, "tokens_m": 2000.8, "samples_k": 37.4, "tag": "tokens_2000M", "ctx": "128K"}, {"model": "q36_deepseek_original_step2113", "dataset": "deepseek_original", "step": 2113, "tokens_m": 2142.9, "samples_k": 40.0, "tag": "samples_40000", "ctx": "128K"}, {"model": "q36_glm_balanced_step1880_ctx256k", "dataset": "glm_balanced", "step": 1880, "tokens_m": 1604.7, "samples_k": 20.0, "tag": "samples_20000_ctx256k", "ctx": "256K"}], "rows": [{"rank": 1, "ref_rank": 1, "model": "claude-opus-5.5", "is_ours": false, "combined": 75.5, "four_domain": 72.63, "website": 75.72, "uicomponent": 73.57, "dataviz": 77.43, "svg": 64.17, "game_3d": 81.0, "game": 80.36, "3d": 81.76, "dataset": "reference", "ctx": "-", "step": null, "tokens_m": null, "samples_k": null, "tag": "", "nt": null}, {"rank": 2, "ref_rank": 2, "model": "gpt-6.2-sol-xhigh", "is_ours": false, "combined": 73.14, "four_domain": 67.24, "website": 70.59, "uicomponent": 65.38, "dataviz": 65.55, "svg": 67.45, "game_3d": 84.93, "game": 84.84, "3d": 85.04, "dataset": "reference", "ctx": "-", "step": null, "tokens_m": null, "samples_k": null, "tag": "", "nt": null}, {"rank": 3, "ref_rank": 3, "model": "FW-Kimi-K3", "is_ours": false, "combined": 72.99, "four_domain": 67.86, "website": 71.98, "uicomponent": 74.01, "dataviz": 67.03, "svg": 58.8, "game_3d": 83.11, "game": 83.43, "3d": 82.72, "dataset": "reference", "ctx": "-", "step": null, "tokens_m": null, "samples_k": null, "tag": "", "nt": null}, {"rank": 4, "ref_rank": 4, "model": "gpt-6-sol-xhigh", "is_ours": false, "combined": 72.84, "four_domain": 66.02, "website": 67.14, "uicomponent": 66.8, "dataviz": 64.44, "svg": 65.7, "game_3d": 86.52, "game": 86.9, "3d": 86.05, "dataset": "reference", "ctx": "-", "step": null, "tokens_m": null, "samples_k": null, "tag": "", "nt": null}, {"rank": 5, "ref_rank": 5, "model": "gpt-6.1-sol-xhigh", "is_ours": false, "combined": 72.2, "four_domain": 65.41, "website": 61.52, "uicomponent": 70.47, "dataviz": 61.74, "svg": 67.83, "game_3d": 85.98, "game": 87.47, "3d": 84.2, "dataset": "reference", "ctx": "-", "step": null, "tokens_m": null, "samples_k": null, "tag": "", "nt": null}, {"rank": 6, "ref_rank": 6, "model": "gpt-6-astra-xhigh", "is_ours": false, "combined": 72.11, "four_domain": 67.09, "website": 62.96, "uicomponent": 71.97, "dataviz": 63.29, "svg": 70.0, "game_3d": 82.06, "game": 80.24, "3d": 84.23, "dataset": "reference", "ctx": "-", "step": null, "tokens_m": null, "samples_k": null, "tag": "", "nt": null}, {"rank": 7, "ref_rank": 7, "model": "claude-opus-5", "is_ours": false, "combined": 72.05, "four_domain": 66.4, "website": 66.3, "uicomponent": 72.56, "dataviz": 66.01, "svg": 60.94, "game_3d": 83.4, "game": 84.95, "3d": 81.55, "dataset": "reference", "ctx": "-", "step": null, "tokens_m": null, "samples_k": null, "tag": "", "nt": null}, {"rank": 8, "ref_rank": 8, "model": "gpt-6.2-astra-xhigh", "is_ours": false, "combined": 71.9, "four_domain": 66.68, "website": 65.43, "uicomponent": 68.2, "dataviz": 62.12, "svg": 70.79, "game_3d": 82.65, "game": 84.86, "3d": 80.01, "dataset": "reference", "ctx": "-", "step": null, "tokens_m": null, "samples_k": null, "tag": "", "nt": null}, {"rank": 9, "ref_rank": 9, "model": "gpt-6.1-sol", "is_ours": false, "combined": 70.77, "four_domain": 62.92, "website": 64.25, "uicomponent": 61.51, "dataviz": 60.59, "svg": 65.24, "game_3d": 86.49, "game": 86.29, "3d": 86.73, "dataset": "reference", "ctx": "-", "step": null, "tokens_m": null, "samples_k": null, "tag": "", "nt": null}, {"rank": 10, "ref_rank": 10, "model": "DeepSeek-V4.1-Flash", "is_ours": false, "combined": 70.69, "four_domain": 64.83, "website": 69.57, "uicomponent": 71.39, "dataviz": 61.95, "svg": 56.75, "game_3d": 82.15, "game": 81.24, "3d": 83.23, "dataset": "reference", "ctx": "-", "step": null, "tokens_m": null, "samples_k": null, "tag": "", "nt": null}, {"rank": 11, "ref_rank": 11, "model": "gpt-6-astra", "is_ours": false, "combined": 70.58, "four_domain": 62.62, "website": 58.75, "uicomponent": 65.99, "dataviz": 61.53, "svg": 64.13, "game_3d": 86.55, "game": 86.54, "3d": 86.55, "dataset": "reference", "ctx": "-", "step": null, "tokens_m": null, "samples_k": null, "tag": "", "nt": null}, {"rank": 12, "ref_rank": 12, "model": "gpt-6.2-sol", "is_ours": false, "combined": 70.38, "four_domain": 63.56, "website": 60.35, "uicomponent": 66.73, "dataviz": 61.05, "svg": 66.02, "game_3d": 84.0, "game": 83.44, "3d": 84.67, "dataset": "reference", "ctx": "-", "step": null, "tokens_m": null, "samples_k": null, "tag": "", "nt": null}, {"rank": 13, "ref_rank": 13, "model": "mai-code-2", "is_ours": false, "combined": 68.79, "four_domain": 61.79, "website": 64.0, "uicomponent": 66.24, "dataviz": 57.44, "svg": 59.57, "game_3d": 82.85, "game": 83.9, "3d": 81.59, "dataset": "reference", "ctx": "-", "step": null, "tokens_m": null, "samples_k": null, "tag": "", "nt": null}, {"rank": 14, "ref_rank": 14, "model": "gpt-5.6-sol", "is_ours": false, "combined": 68.76, "four_domain": 62.85, "website": 60.82, "uicomponent": 67.1, "dataviz": 60.83, "svg": 62.63, "game_3d": 80.73, "game": 82.06, "3d": 79.13, "dataset": "reference", "ctx": "-", "step": null, "tokens_m": null, "samples_k": null, "tag": "", "nt": null}, {"rank": 15, "ref_rank": 15, "model": "gpt-6-sol", "is_ours": false, "combined": 68.02, "four_domain": 61.68, "website": 60.44, "uicomponent": 67.21, "dataviz": 60.45, "svg": 58.74, "game_3d": 80.81, "game": 82.58, "3d": 78.7, "dataset": "reference", "ctx": "-", "step": null, "tokens_m": null, "samples_k": null, "tag": "", "nt": null}, {"rank": 16, "ref_rank": 16, "model": "gpt-6.2-astra", "is_ours": false, "combined": 67.36, "four_domain": 60.86, "website": 56.68, "uicomponent": 59.21, "dataviz": 58.35, "svg": 68.88, "game_3d": 80.55, "game": 80.95, "3d": 80.07, "dataset": "reference", "ctx": "-", "step": null, "tokens_m": null, "samples_k": null, "tag": "", "nt": null}, {"rank": 17, "ref_rank": 17, "model": "FW-GLM-5.3", "is_ours": false, "combined": 66.17, "four_domain": 60.56, "website": 56.03, "uicomponent": 63.19, "dataviz": 67.39, "svg": 55.84, "game_3d": 77.6, "game": 80.75, "3d": 73.83, "dataset": "reference", "ctx": "-", "step": null, "tokens_m": null, "samples_k": null, "tag": "", "nt": null}, {"rank": 18, "ref_rank": 18, "model": "gpt-5.5", "is_ours": false, "combined": 65.75, "four_domain": 60.06, "website": 60.3, "uicomponent": 65.64, "dataviz": 57.2, "svg": 57.21, "game_3d": 77.45, "game": 81.16, "3d": 73.0, "dataset": "reference", "ctx": "-", "step": null, "tokens_m": null, "samples_k": null, "tag": "", "nt": null}, {"rank": 19, "ref_rank": 19, "model": "agens-2s1-128k-10000-r3", "is_ours": false, "combined": 64.41, "four_domain": 58.92, "website": 62.28, "uicomponent": 70.33, "dataviz": 50.36, "svg": 52.96, "game_3d": 75.39, "game": 76.83, "3d": 73.67, "dataset": "reference", "ctx": "-", "step": null, "tokens_m": null, "samples_k": null, "tag": "", "nt": null}, {"rank": 20, "ref_rank": 20, "model": "agens-2s1-128k-10000-r2", "is_ours": false, "combined": 62.51, "four_domain": 56.81, "website": 61.12, "uicomponent": 71.03, "dataviz": 46.0, "svg": 49.4, "game_3d": 73.95, "game": 75.96, "3d": 71.54, "dataset": "reference", "ctx": "-", "step": null, "tokens_m": null, "samples_k": null, "tag": "", "nt": null}, {"rank": 21, "ref_rank": 21, "model": "agens-2s1-design-rl-30", "is_ours": false, "combined": 61.83, "four_domain": 55.2, "website": 61.76, "uicomponent": 64.31, "dataviz": 43.07, "svg": 51.8, "game_3d": 75.19, "game": 76.98, "3d": 73.05, "dataset": "reference", "ctx": "-", "step": null, "tokens_m": null, "samples_k": null, "tag": "", "nt": null}, {"rank": 22, "ref_rank": 22, "model": "agens-2s1-128k-8600", "is_ours": false, "combined": 61.38, "four_domain": 54.8, "website": 61.26, "uicomponent": 65.72, "dataviz": 37.9, "svg": 54.35, "game_3d": 74.8, "game": 77.53, "3d": 71.53, "dataset": "reference", "ctx": "-", "step": null, "tokens_m": null, "samples_k": null, "tag": "", "nt": null}, {"rank": 23, "ref_rank": 23, "model": "agens-2s1-design-rl-25", "is_ours": false, "combined": 61.33, "four_domain": 55.06, "website": 58.25, "uicomponent": 66.54, "dataviz": 45.42, "svg": 50.23, "game_3d": 74.05, "game": 76.94, "3d": 70.59, "dataset": "reference", "ctx": "-", "step": null, "tokens_m": null, "samples_k": null, "tag": "", "nt": null}, {"rank": 24, "ref_rank": null, "model": "q36_deepseek_balanced_step3725", "is_ours": true, "combined": 61.03, "four_domain": 54.77, "website": 61.25, "uicomponent": 65.33, "dataviz": 47.83, "svg": 45.08, "game_3d": 73.57, "game": 75.81, "3d": 70.88, "dataset": "deepseek_balanced", "ctx": "128K", "step": 3725, "tokens_m": 3815.7, "samples_k": 70.0, "tag": "samples_70000", "nt": {"combined": 61.35, "four_domain": 55.34, "website": 61.25, "uicomponent": 65.33, "dataviz": 47.83, "svg": 46.96, "game_3d": 73.57, "game": 75.81, "3d": 70.88, "trunc_total": 1, "trunc_four": 1, "trunc_g3d": 0}}, {"rank": 25, "ref_rank": 24, "model": "agens-2s1-128k-6600", "is_ours": false, "combined": 60.75, "four_domain": 54.13, "website": 57.64, "uicomponent": 61.73, "dataviz": 45.47, "svg": 51.77, "game_3d": 74.16, "game": 76.19, "3d": 71.73, "dataset": "reference", "ctx": "-", "step": null, "tokens_m": null, "samples_k": null, "tag": "", "nt": null}, {"rank": 26, "ref_rank": null, "model": "q36_deepseek_balanced_step3192", "is_ours": true, "combined": 60.61, "four_domain": 54.95, "website": 58.14, "uicomponent": 63.76, "dataviz": 48.42, "svg": 49.71, "game_3d": 72.06, "game": 74.63, "3d": 68.98, "dataset": "deepseek_balanced", "ctx": "128K", "step": 3192, "tokens_m": 3269.1, "samples_k": 60.0, "tag": "samples_60000", "nt": {"combined": 61.53, "four_domain": 55.52, "website": 58.14, "uicomponent": 63.76, "dataviz": 48.42, "svg": 51.78, "game_3d": 73.85, "game": 77.52, "3d": 69.59, "trunc_total": 7, "trunc_four": 1, "trunc_g3d": 6}}, {"rank": 27, "ref_rank": 25, "model": "claude-opus-4.8", "is_ours": false, "combined": 60.58, "four_domain": 53.27, "website": 55.41, "uicomponent": 53.11, "dataviz": 55.94, "svg": 48.8, "game_3d": 75.22, "game": 76.27, "3d": 73.96, "dataset": "reference", "ctx": "-", "step": null, "tokens_m": null, "samples_k": null, "tag": "", "nt": null}, {"rank": 28, "ref_rank": 26, "model": "agens-2s1-128k-5600", "is_ours": false, "combined": 59.91, "four_domain": 54.26, "website": 59.56, "uicomponent": 65.64, "dataviz": 43.5, "svg": 48.58, "game_3d": 71.47, "game": 75.19, "3d": 67.01, "dataset": "reference", "ctx": "-", "step": null, "tokens_m": null, "samples_k": null, "tag": "", "nt": null}, {"rank": 29, "ref_rank": 27, "model": "agens-2s1-128k-10000", "is_ours": false, "combined": 59.65, "four_domain": 53.16, "website": 54.96, "uicomponent": 63.47, "dataviz": 43.86, "svg": 50.46, "game_3d": 72.97, "game": 76.94, "3d": 68.22, "dataset": "reference", "ctx": "-", "step": null, "tokens_m": null, "samples_k": null, "tag": "", "nt": null}, {"rank": 30, "ref_rank": null, "model": "q36_deepseek_balanced_step1953", "is_ours": true, "combined": 59.47, "four_domain": 54.43, "website": 57.27, "uicomponent": 64.97, "dataviz": 47.93, "svg": 47.84, "game_3d": 69.72, "game": 72.8, "3d": 66.04, "dataset": "deepseek_balanced", "ctx": "128K", "step": 1953, "tokens_m": 2000.2, "samples_k": 36.7, "tag": "tokens_2000M", "nt": {"combined": 59.47, "four_domain": 54.43, "website": 57.27, "uicomponent": 64.97, "dataviz": 47.93, "svg": 47.84, "game_3d": 69.72, "game": 72.8, "3d": 66.04, "trunc_total": 0, "trunc_four": 0, "trunc_g3d": 0}}, {"rank": 31, "ref_rank": null, "model": "q36_deepseek_balanced_step2658", "is_ours": true, "combined": 59.35, "four_domain": 53.34, "website": 58.93, "uicomponent": 61.04, "dataviz": 43.67, "svg": 49.85, "game_3d": 71.58, "game": 74.52, "3d": 68.06, "dataset": "deepseek_balanced", "ctx": "128K", "step": 2658, "tokens_m": 2722.5, "samples_k": 50.0, "tag": "samples_50000", "nt": {"combined": 59.44, "four_domain": 53.34, "website": 58.93, "uicomponent": 61.04, "dataviz": 43.67, "svg": 49.85, "game_3d": 71.87, "game": 75.08, "3d": 68.06, "trunc_total": 1, "trunc_four": 0, "trunc_g3d": 1}}, {"rank": 32, "ref_rank": 28, "model": "gpt-5.6-terra", "is_ours": false, "combined": 58.95, "four_domain": 55.0, "website": 53.86, "uicomponent": 60.91, "dataviz": 50.93, "svg": 54.34, "game_3d": 67.34, "game": 72.49, "3d": 61.17, "dataset": "reference", "ctx": "-", "step": null, "tokens_m": null, "samples_k": null, "tag": "", "nt": null}, {"rank": 33, "ref_rank": 29, "model": "claude-sonnet-4.6", "is_ours": false, "combined": 58.47, "four_domain": 53.06, "website": 52.44, "uicomponent": 62.58, "dataviz": 52.97, "svg": 44.62, "game_3d": 69.29, "game": 71.25, "3d": 66.96, "dataset": "reference", "ctx": "-", "step": null, "tokens_m": null, "samples_k": null, "tag": "", "nt": null}, {"rank": 34, "ref_rank": null, "model": "q36_deepseek_balanced_step2929", "is_ours": true, "combined": 57.89, "four_domain": 51.39, "website": 52.04, "uicomponent": 60.27, "dataviz": 45.19, "svg": 48.2, "game_3d": 71.02, "game": 73.23, "3d": 68.38, "dataset": "deepseek_balanced", "ctx": "128K", "step": 2929, "tokens_m": 3000.1, "samples_k": 55.1, "tag": "tokens_3000M", "nt": {"combined": 59.19, "four_domain": 53.02, "website": 54.26, "uicomponent": 60.27, "dataviz": 47.15, "svg": 50.21, "game_3d": 71.89, "game": 74.89, "3d": 68.38, "trunc_total": 6, "trunc_four": 3, "trunc_g3d": 3}}, {"rank": 35, "ref_rank": null, "model": "q36_deepseek_balanced_step1595", "is_ours": true, "combined": 57.74, "four_domain": 51.17, "website": 52.2, "uicomponent": 60.18, "dataviz": 46.65, "svg": 45.87, "game_3d": 71.05, "game": 74.02, "3d": 67.5, "dataset": "deepseek_balanced", "ctx": "128K", "step": 1595, "tokens_m": 1633.6, "samples_k": 30.0, "tag": "samples_30000", "nt": {"combined": 58.59, "four_domain": 52.24, "website": 52.2, "uicomponent": 60.18, "dataviz": 46.65, "svg": 49.86, "game_3d": 71.64, "game": 74.58, "3d": 68.11, "trunc_total": 4, "trunc_four": 2, "trunc_g3d": 2}}, {"rank": 36, "ref_rank": 30, "model": "mai-code-2-flash", "is_ours": false, "combined": 57.16, "four_domain": 48.64, "website": 49.91, "uicomponent": 57.48, "dataviz": 39.42, "svg": 47.81, "game_3d": 74.31, "game": 75.73, "3d": 72.62, "dataset": "reference", "ctx": "-", "step": null, "tokens_m": null, "samples_k": null, "tag": "", "nt": null}, {"rank": 37, "ref_rank": 31, "model": "gpt-5.6-luna", "is_ours": false, "combined": 56.8, "four_domain": 53.68, "website": 51.82, "uicomponent": 57.04, "dataviz": 52.64, "svg": 53.25, "game_3d": 63.5, "game": 68.38, "3d": 57.67, "dataset": "reference", "ctx": "-", "step": null, "tokens_m": null, "samples_k": null, "tag": "", "nt": null}, {"rank": 38, "ref_rank": null, "model": "q36_deepseek_balanced_step1061", "is_ours": true, "combined": 56.77, "four_domain": 49.89, "website": 57.45, "uicomponent": 61.19, "dataviz": 35.41, "svg": 45.71, "game_3d": 70.6, "game": 72.3, "3d": 68.57, "dataset": "deepseek_balanced", "ctx": "128K", "step": 1061, "tokens_m": 1087.3, "samples_k": 20.0, "tag": "samples_20000", "nt": {"combined": 58.11, "four_domain": 52.04, "website": 57.45, "uicomponent": 61.19, "dataviz": 40.46, "svg": 47.61, "game_3d": 71.11, "game": 72.18, "3d": 69.78, "trunc_total": 10, "trunc_four": 4, "trunc_g3d": 6}}, {"rank": 39, "ref_rank": null, "model": "q36_deepseek_balanced_step2128", "is_ours": true, "combined": 56.23, "four_domain": 48.53, "website": 55.62, "uicomponent": 54.83, "dataviz": 41.01, "svg": 42.89, "game_3d": 71.88, "game": 75.58, "3d": 67.46, "dataset": "deepseek_balanced", "ctx": "128K", "step": 2128, "tokens_m": 2179.5, "samples_k": 40.0, "tag": "samples_40000", "nt": {"combined": 57.21, "four_domain": 50.08, "website": 55.62, "uicomponent": 54.83, "dataviz": 41.01, "svg": 48.74, "game_3d": 71.88, "game": 75.58, "3d": 67.46, "trunc_total": 3, "trunc_four": 3, "trunc_g3d": 0}}, {"rank": 40, "ref_rank": null, "model": "q36_deepseek_balanced_step976", "is_ours": true, "combined": 55.99, "four_domain": 49.91, "website": 51.57, "uicomponent": 62.01, "dataviz": 40.93, "svg": 45.32, "game_3d": 68.34, "game": 71.34, "3d": 64.75, "dataset": "deepseek_balanced", "ctx": "128K", "step": 976, "tokens_m": 1000.1, "samples_k": 18.4, "tag": "tokens_1000M", "nt": {"combined": 56.15, "four_domain": 49.91, "website": 51.57, "uicomponent": 62.01, "dataviz": 40.93, "svg": 45.32, "game_3d": 68.82, "game": 71.76, "3d": 65.33, "trunc_total": 3, "trunc_four": 0, "trunc_g3d": 3}}, {"rank": 41, "ref_rank": null, "model": "q36_deepseek_original_step987", "is_ours": true, "combined": 55.69, "four_domain": 48.58, "website": 55.45, "uicomponent": 62.56, "dataviz": 35.55, "svg": 41.07, "game_3d": 70.11, "game": 73.69, "3d": 65.82, "dataset": "deepseek_original", "ctx": "128K", "step": 987, "tokens_m": 1000.7, "samples_k": 18.7, "tag": "tokens_1000M", "nt": {"combined": 55.98, "four_domain": 49.09, "website": 55.45, "uicomponent": 62.56, "dataviz": 35.55, "svg": 42.78, "game_3d": 70.11, "game": 73.69, "3d": 65.82, "trunc_total": 1, "trunc_four": 1, "trunc_g3d": 0}}, {"rank": 42, "ref_rank": null, "model": "q36_deepseek_original_step529", "is_ours": true, "combined": 55.39, "four_domain": 48.64, "website": 52.35, "uicomponent": 56.85, "dataviz": 41.51, "svg": 44.03, "game_3d": 69.17, "game": 72.9, "3d": 64.71, "dataset": "deepseek_original", "ctx": "128K", "step": 529, "tokens_m": 536.8, "samples_k": 10.0, "tag": "samples_10000", "nt": {"combined": 56.2, "four_domain": 49.57, "website": 52.35, "uicomponent": 56.85, "dataviz": 42.91, "svg": 45.86, "game_3d": 70.0, "game": 74.01, "3d": 65.19, "trunc_total": 6, "trunc_four": 2, "trunc_g3d": 4}}, {"rank": 43, "ref_rank": null, "model": "q36_deepseek_original_step1058", "is_ours": true, "combined": 55.27, "four_domain": 48.64, "website": 58.91, "uicomponent": 52.3, "dataviz": 41.92, "svg": 41.74, "game_3d": 68.74, "game": 72.47, "3d": 64.27, "dataset": "deepseek_original", "ctx": "128K", "step": 1058, "tokens_m": 1072.5, "samples_k": 20.0, "tag": "samples_20000", "nt": {"combined": 55.37, "four_domain": 48.64, "website": 58.91, "uicomponent": 52.3, "dataviz": 41.92, "svg": 41.74, "game_3d": 69.08, "game": 73.02, "3d": 64.37, "trunc_total": 2, "trunc_four": 0, "trunc_g3d": 2}}, {"rank": 44, "ref_rank": 32, "model": "agens-2s1-12000", "is_ours": false, "combined": 55.17, "four_domain": 48.19, "website": 51.1, "uicomponent": 49.91, "dataviz": 48.86, "svg": 43.1, "game_3d": 69.12, "game": 70.25, "3d": 67.77, "dataset": "reference", "ctx": "-", "step": null, "tokens_m": null, "samples_k": null, "tag": "", "nt": null}, {"rank": 45, "ref_rank": null, "model": "q36_deepseek_balanced_step532", "is_ours": true, "combined": 54.98, "four_domain": 48.79, "website": 52.4, "uicomponent": 57.8, "dataviz": 40.69, "svg": 44.45, "game_3d": 67.76, "game": 72.87, "3d": 61.64, "dataset": "deepseek_balanced", "ctx": "128K", "step": 532, "tokens_m": 544.9, "samples_k": 10.0, "tag": "samples_10000", "nt": {"combined": 55.27, "four_domain": 49.3, "website": 52.4, "uicomponent": 57.8, "dataviz": 42.46, "svg": 44.45, "game_3d": 67.76, "game": 72.87, "3d": 61.64, "trunc_total": 1, "trunc_four": 1, "trunc_g3d": 0}}, {"rank": 46, "ref_rank": 33, "model": "VL150B-s100-codehigh", "is_ours": false, "combined": 54.4, "four_domain": 49.15, "website": 51.02, "uicomponent": 56.46, "dataviz": 46.86, "svg": 42.55, "game_3d": 64.9, "game": 66.35, "3d": 63.17, "dataset": "reference", "ctx": "-", "step": null, "tokens_m": null, "samples_k": null, "tag": "", "nt": null}, {"rank": 47, "ref_rank": 34, "model": "gpt-5.2", "is_ours": false, "combined": 54.39, "four_domain": 46.88, "website": 47.25, "uicomponent": 54.83, "dataviz": 44.79, "svg": 40.9, "game_3d": 70.13, "game": 78.69, "3d": 59.88, "dataset": "reference", "ctx": "-", "step": null, "tokens_m": null, "samples_k": null, "tag": "", "nt": null}, {"rank": 48, "ref_rank": null, "model": "q36_glm_balanced_step2343", "is_ours": true, "combined": 54.3, "four_domain": 48.04, "website": 45.42, "uicomponent": 59.26, "dataviz": 41.36, "svg": 46.21, "game_3d": 67.39, "game": 73.53, "3d": 60.04, "dataset": "glm_balanced", "ctx": "256K", "step": 2343, "tokens_m": 2000.5, "samples_k": 25.0, "tag": "tokens_2000M", "nt": {"combined": 56.85, "four_domain": 50.11, "website": 47.39, "uicomponent": 59.26, "dataviz": 41.36, "svg": 52.51, "game_3d": 70.91, "game": 76.25, "3d": 64.3, "trunc_total": 17, "trunc_four": 4, "trunc_g3d": 13}}, {"rank": 49, "ref_rank": null, "model": "qwen36_35b_a3b_base", "is_ours": true, "combined": 53.6, "four_domain": 47.57, "website": 52.76, "uicomponent": 52.9, "dataviz": 43.7, "svg": 41.19, "game_3d": 65.88, "game": 69.37, "3d": 61.71, "dataset": "base", "ctx": "128K", "step": 0, "tokens_m": 0.0, "samples_k": 0.0, "tag": "base", "nt": {"combined": 53.6, "four_domain": 47.57, "website": 52.76, "uicomponent": 52.9, "dataviz": 43.7, "svg": 41.19, "game_3d": 65.88, "game": 69.37, "3d": 61.71, "trunc_total": 0, "trunc_four": 0, "trunc_g3d": 0}}, {"rank": 50, "ref_rank": 35, "model": "mai-code-1.1-flash", "is_ours": false, "combined": 53.49, "four_domain": 49.24, "website": 53.86, "uicomponent": 54.6, "dataviz": 48.57, "svg": 40.31, "game_3d": 62.59, "game": 70.78, "3d": 52.79, "dataset": "reference", "ctx": "-", "step": null, "tokens_m": null, "samples_k": null, "tag": "", "nt": null}, {"rank": 51, "ref_rank": null, "model": "q36_deepseek_glm_balanced_step1337", "is_ours": true, "combined": 53.48, "four_domain": 47.98, "website": 51.95, "uicomponent": 56.39, "dataviz": 43.15, "svg": 40.76, "game_3d": 65.03, "game": 72.41, "3d": 56.21, "dataset": "deepseek_glm_balanced", "ctx": "128K", "step": 1337, "tokens_m": 1347.8, "samples_k": 20.0, "tag": "samples_20000", "nt": {"combined": 58.05, "four_domain": 51.72, "website": 54.21, "uicomponent": 56.39, "dataviz": 45.02, "svg": 50.95, "game_3d": 71.56, "game": 76.1, "3d": 65.61, "trunc_total": 38, "trunc_four": 7, "trunc_g3d": 31}}, {"rank": 52, "ref_rank": 36, "model": "VL150B-s100-codehigh-ctx160k", "is_ours": false, "combined": 53.38, "four_domain": 46.81, "website": 44.97, "uicomponent": 59.16, "dataviz": 39.95, "svg": 43.33, "game_3d": 66.6, "game": 68.31, "3d": 64.55, "dataset": "reference", "ctx": "-", "step": null, "tokens_m": null, "samples_k": null, "tag": "", "nt": null}, {"rank": 53, "ref_rank": null, "model": "q36_deepseek_glm_balanced_step1984", "is_ours": true, "combined": 52.71, "four_domain": 47.38, "website": 49.08, "uicomponent": 54.85, "dataviz": 42.61, "svg": 43.14, "game_3d": 63.5, "game": 65.82, "3d": 60.73, "dataset": "deepseek_glm_balanced", "ctx": "128K", "step": 1984, "tokens_m": 2000.4, "samples_k": 29.7, "tag": "tokens_2000M", "nt": {"combined": 58.53, "four_domain": 53.11, "website": 53.55, "uicomponent": 57.24, "dataviz": 49.74, "svg": 51.36, "game_3d": 69.86, "game": 71.83, "3d": 67.46, "trunc_total": 44, "trunc_four": 11, "trunc_g3d": 33}}, {"rank": 54, "ref_rank": null, "model": "q36_deepseek_glm_balanced_step992", "is_ours": true, "combined": 52.36, "four_domain": 46.52, "website": 52.18, "uicomponent": 57.64, "dataviz": 36.79, "svg": 39.77, "game_3d": 64.39, "game": 69.42, "3d": 58.38, "dataset": "deepseek_glm_balanced", "ctx": "128K", "step": 992, "tokens_m": 1000.7, "samples_k": 14.9, "tag": "tokens_1000M", "nt": {"combined": 57.48, "four_domain": 51.28, "website": 52.18, "uicomponent": 57.64, "dataviz": 44.15, "svg": 49.71, "game_3d": 71.09, "game": 73.85, "3d": 67.36, "trunc_total": 39, "trunc_four": 9, "trunc_g3d": 30}}, {"rank": 55, "ref_rank": null, "model": "q36_deepseek_glm_balanced_step2671", "is_ours": true, "combined": 51.91, "four_domain": 45.94, "website": 46.05, "uicomponent": 55.27, "dataviz": 37.3, "svg": 45.17, "game_3d": 64.39, "game": 70.05, "3d": 57.62, "dataset": "deepseek_glm_balanced", "ctx": "128K", "step": 2671, "tokens_m": 2693.6, "samples_k": 40.0, "tag": "samples_40000", "nt": {"combined": 58.78, "four_domain": 51.35, "website": 51.21, "uicomponent": 62.68, "dataviz": 40.69, "svg": 51.33, "game_3d": 73.94, "game": 77.59, "3d": 69.2, "trunc_total": 55, "trunc_four": 11, "trunc_g3d": 44}}, {"rank": 56, "ref_rank": null, "model": "q36_glm_balanced_step1172_ctx256k", "is_ours": true, "combined": 51.11, "four_domain": 44.41, "website": 41.19, "uicomponent": 53.69, "dataviz": 42.71, "svg": 40.25, "game_3d": 65.08, "game": 71.9, "3d": 56.92, "dataset": "glm_balanced", "ctx": "256K", "step": 1172, "tokens_m": 1000.8, "samples_k": 12.5, "tag": "tokens_1000M_ctx256k", "nt": {"combined": 53.44, "four_domain": 46.83, "website": 42.98, "uicomponent": 53.69, "dataviz": 44.57, "svg": 45.74, "game_3d": 67.5, "game": 75.47, "3d": 58.21, "trunc_total": 15, "trunc_four": 5, "trunc_g3d": 10}}, {"rank": 57, "ref_rank": 37, "model": "VL150B-s280-mixeffort", "is_ours": false, "combined": 50.99, "four_domain": 46.14, "website": 43.59, "uicomponent": 53.46, "dataviz": 42.5, "svg": 45.04, "game_3d": 60.91, "game": 63.22, "3d": 58.16, "dataset": "reference", "ctx": "-", "step": null, "tokens_m": null, "samples_k": null, "tag": "", "nt": null}, {"rank": 58, "ref_rank": 38, "model": "Kimi-K2.5_1", "is_ours": false, "combined": 50.35, "four_domain": 44.47, "website": 47.08, "uicomponent": 51.83, "dataviz": 40.57, "svg": 38.65, "game_3d": 61.96, "game": 61.65, "3d": 62.33, "dataset": "reference", "ctx": "-", "step": null, "tokens_m": null, "samples_k": null, "tag": "", "nt": null}, {"rank": 59, "ref_rank": null, "model": "q36_deepseek_glm_balanced_step2002", "is_ours": true, "combined": 50.19, "four_domain": 44.32, "website": 46.46, "uicomponent": 53.49, "dataviz": 31.98, "svg": 45.32, "game_3d": 62.42, "game": 67.2, "3d": 56.71, "dataset": "deepseek_glm_balanced", "ctx": "128K", "step": 2002, "tokens_m": 2018.5, "samples_k": 30.0, "tag": "samples_30000", "nt": {"combined": 57.8, "four_domain": 51.01, "website": 53.0, "uicomponent": 55.28, "dataviz": 42.64, "svg": 51.5, "game_3d": 72.67, "game": 75.87, "3d": 68.53, "trunc_total": 55, "trunc_four": 13, "trunc_g3d": 42}}, {"rank": 60, "ref_rank": null, "model": "q36_glm_balanced_step940_ctx256k", "is_ours": true, "combined": 49.48, "four_domain": 42.83, "website": 44.19, "uicomponent": 51.16, "dataviz": 31.6, "svg": 44.31, "game_3d": 63.62, "game": 71.9, "3d": 53.71, "dataset": "glm_balanced", "ctx": "256K", "step": 940, "tokens_m": 801.3, "samples_k": 10.0, "tag": "samples_10000_ctx256k", "nt": {"combined": 52.8, "four_domain": 44.67, "website": 46.11, "uicomponent": 53.38, "dataviz": 31.6, "svg": 48.16, "game_3d": 69.61, "game": 75.5, "3d": 62.02, "trunc_total": 28, "trunc_four": 4, "trunc_g3d": 24}}, {"rank": 61, "ref_rank": 39, "model": "DeepSeek-V4-Pro", "is_ours": false, "combined": 48.78, "four_domain": 42.9, "website": 45.41, "uicomponent": 48.72, "dataviz": 38.92, "svg": 38.75, "game_3d": 60.4, "game": 59.87, "3d": 61.03, "dataset": "reference", "ctx": "-", "step": null, "tokens_m": null, "samples_k": null, "tag": "", "nt": null}, {"rank": 62, "ref_rank": null, "model": "q36_deepseek_glm_balanced_step670", "is_ours": true, "combined": 48.76, "four_domain": 41.05, "website": 47.71, "uicomponent": 43.84, "dataviz": 37.77, "svg": 35.12, "game_3d": 64.63, "game": 70.51, "3d": 57.58, "dataset": "deepseek_glm_balanced", "ctx": "128K", "step": 670, "tokens_m": 675.6, "samples_k": 10.0, "tag": "samples_10000", "nt": {"combined": 51.02, "four_domain": 42.81, "website": 47.71, "uicomponent": 45.75, "dataviz": 37.77, "svg": 39.91, "game_3d": 68.01, "game": 74.27, "3d": 60.69, "trunc_total": 22, "trunc_four": 4, "trunc_g3d": 18}}, {"rank": 63, "ref_rank": 40, "model": "Kimi-K2.6", "is_ours": false, "combined": 48.51, "four_domain": 41.41, "website": 46.1, "uicomponent": 48.04, "dataviz": 41.35, "svg": 30.6, "game_3d": 62.89, "game": 67.09, "3d": 57.88, "dataset": "reference", "ctx": "-", "step": null, "tokens_m": null, "samples_k": null, "tag": "", "nt": null}, {"rank": 64, "ref_rank": 41, "model": "MAI-Thinking-1", "is_ours": false, "combined": 46.83, "four_domain": 44.12, "website": 44.24, "uicomponent": 50.11, "dataviz": 44.92, "svg": 37.47, "game_3d": 51.93, "game": 49.98, "3d": 54.26, "dataset": "reference", "ctx": "-", "step": null, "tokens_m": null, "samples_k": null, "tag": "", "nt": null}, {"rank": 65, "ref_rank": 42, "model": "claude-opus-5.5-xhigh", "is_ours": false, "combined": 45.92, "four_domain": 52.97, "website": 40.17, "uicomponent": 65.51, "dataviz": 40.41, "svg": 65.29, "game_3d": 33.05, "game": 42.98, "3d": 21.18, "dataset": "reference", "ctx": "-", "step": null, "tokens_m": null, "samples_k": null, "tag": "", "nt": null}, {"rank": 66, "ref_rank": null, "model": "q36_glm_balanced_step1172", "is_ours": true, "combined": 42.82, "four_domain": 39.19, "website": 44.98, "uicomponent": 45.31, "dataviz": 25.85, "svg": 40.56, "game_3d": 50.72, "game": 56.77, "3d": 43.47, "dataset": "glm_balanced", "ctx": "128K", "step": 1172, "tokens_m": 1000.8, "samples_k": 12.5, "tag": "tokens_1000M", "nt": {"combined": 54.75, "four_domain": 46.71, "website": 53.92, "uicomponent": 48.66, "dataviz": 32.66, "svg": 50.7, "game_3d": 71.66, "game": 77.34, "3d": 65.21, "trunc_total": 119, "trunc_four": 16, "trunc_g3d": 103}}, {"rank": 67, "ref_rank": null, "model": "q36_glm_balanced_step1880", "is_ours": true, "combined": 40.04, "four_domain": 38.06, "website": 37.9, "uicomponent": 46.21, "dataviz": 25.75, "svg": 42.21, "game_3d": 44.52, "game": 49.07, "3d": 39.08, "dataset": "glm_balanced", "ctx": "128K", "step": 1880, "tokens_m": 1604.7, "samples_k": 20.0, "tag": "samples_20000", "nt": {"combined": 59.56, "four_domain": 54.22, "website": 54.33, "uicomponent": 57.9, "dataviz": 50.96, "svg": 52.76, "game_3d": 70.94, "game": 76.58, "3d": 64.85, "trunc_total": 150, "trunc_four": 31, "trunc_g3d": 119}}, {"rank": 68, "ref_rank": 43, "model": "agens-2s2-192k-14000-high", "is_ours": false, "combined": 34.41, "four_domain": 33.63, "website": 38.36, "uicomponent": 39.04, "dataviz": 19.41, "svg": 37.56, "game_3d": 35.92, "game": 34.59, "3d": 37.51, "dataset": "reference", "ctx": "-", "step": null, "tokens_m": null, "samples_k": null, "tag": "", "nt": null}, {"rank": 69, "ref_rank": null, "model": "q36_glm_balanced_step940", "is_ours": true, "combined": 31.99, "four_domain": 32.82, "website": 38.33, "uicomponent": 32.12, "dataviz": 22.18, "svg": 38.43, "game_3d": 31.0, "game": 36.8, "3d": 24.05, "dataset": "glm_balanced", "ctx": "128K", "step": 940, "tokens_m": 801.3, "samples_k": 10.0, "tag": "samples_10000", "nt": {"combined": 54.09, "four_domain": 46.46, "website": 55.8, "uicomponent": 40.58, "dataviz": 34.86, "svg": 53.38, "game_3d": 71.06, "game": 80.86, "3d": 59.08, "trunc_total": 196, "trunc_four": 30, "trunc_g3d": 166}}, {"rank": 70, "ref_rank": 44, "model": "agens-2s2-192k-10000", "is_ours": false, "combined": 17.73, "four_domain": 17.01, "website": 6.45, "uicomponent": 21.34, "dataviz": 11.79, "svg": 28.01, "game_3d": 19.47, "game": 20.12, "3d": 18.69, "dataset": "reference", "ctx": "-", "step": null, "tokens_m": null, "samples_k": null, "tag": "", "nt": null}, {"rank": null, "ref_rank": null, "model": "gpt-4o", "is_ours": false, "combined": 21.62, "four_domain": 21.07, "website": 21.05, "uicomponent": 20.53, "dataviz": 20.31, "svg": 22.32, "game_3d": 22.8, "game": 23.37, "3d": 22.13, "dataset": "reference", "ctx": "-", "step": null, "tokens_m": null, "samples_k": null, "tag": "", "nt": null}]};
+
+const DS_LABELS = {
+  deepseek_balanced: ['deepseek_balanced', 'b-dsb'],
+  glm_balanced: ['glm_balanced', 'b-glmb'],
+  deepseek_glm_balanced: ['deepseek_glm_balanced', 'b-dsglmb'],
+  deepseek_original: ['deepseek_original', 'b-dso'],
+  glm_original: ['glm_original', 'b-glmo'],
+  base: ['Base 基座', 'b-base'],
+  reference: ['参考模型', 'b-ref'],
+};
+
+let state = {
+  tab: 'all',
+  sortKey: 'rank',
+  sortAsc: true,
+  search: '',
+  dataset: 'ALL',
+  ctx: 'ALL',
+  showDual: true,
+  ymode: 'combined',
+  xmode: 'tokens_m',
+};
+
+function fmt(v) { return (v === null || v === undefined) ? '—' : Number(v).toFixed(2); }
+
+function renderKPIs() {
+  document.getElementById('updatedPill').textContent = `最后更新：${DATA.updated_at}`;
+  document.getElementById('tabAll').textContent = `完整总榜 (${DATA.total_ranked})`;
+  document.getElementById('tabOurs').textContent = `我方模型 (${DATA.ours_count})`;
+  document.getElementById('tabRef').textContent = `参考模型 (${DATA.ref_count})`;
+
+  const ours = DATA.rows.filter(r => r.is_ours && r.rank !== null);
+  const bestOfficial = ours.slice().sort((a,b) => b.combined - a.combined)[0];
+  const bestNT = ours.filter(r => r.nt).sort((a,b) => b.nt.combined - a.nt.combined)[0];
+  const bestGLM = ours.filter(r => r.dataset === 'glm_balanced' && r.ctx === '256K').sort((a,b) => b.combined - a.combined)[0];
+
+  document.getElementById('kpiGrid').innerHTML = `
+    <div class="kpi">
+      <div class="kpi-label">官方总榜模型数</div>
+      <div class="kpi-val">${DATA.total_ranked} <span style="font-size:13px;font-weight:500;color:var(--muted)">(参考 ${DATA.ref_count} + 我方 ${DATA.ours_count})</span></div>
+      <div class="kpi-sub">已注册待测：${DATA.pending_count} 个（总注册 ${DATA.registered_count}）</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">我方当前最高（官方含截断）</div>
+      <div class="kpi-val" style="color:var(--best-text)">${bestOfficial ? bestOfficial.combined.toFixed(2) : '—'} <span style="font-size:14px">#${bestOfficial ? bestOfficial.rank : '-'}</span></div>
+      <div class="kpi-sub">${bestOfficial ? bestOfficial.model : ''}</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">我方最高（去截断口径）</div>
+      <div class="kpi-val" style="color:var(--primary)">${bestNT ? bestNT.nt.combined.toFixed(2) : '—'}</div>
+      <div class="kpi-sub">${bestNT ? bestNT.model : ''}（截断 ${bestNT && bestNT.nt ? bestNT.nt.trunc_total : 0} 题）</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">glm_balanced (256K) 最高</div>
+      <div class="kpi-val" style="color:#7e22ce">${bestGLM ? bestGLM.combined.toFixed(2) : '—'} <span style="font-size:14px">${bestGLM ? '#' + bestGLM.rank : ''}</span></div>
+      <div class="kpi-sub">${bestGLM ? bestGLM.model : '暂无'}（去截断 ${bestGLM && bestGLM.nt ? bestGLM.nt.combined.toFixed(2) : '—'}）</div>
+    </div>
+  `;
+}
+
+function getColumns() {
+  const cols = [
+    { key: 'rank', label: '总榜排名', left: false },
+  ];
+  if (state.tab === 'ref') cols.push({ key: 'ref_rank', label: '参考榜排名', left: false });
+  cols.push(
+    { key: 'model', label: '模型名称', left: true },
+    { key: 'dataset', label: '来源 / 数据集', left: true },
+    { key: 'ctx', label: '长度', left: false },
+  );
+  if (state.tab === 'ours') {
+    cols.push(
+      { key: 'tokens_m', label: 'Token(M)', left: false },
+      { key: 'samples_k', label: '样本(k)', left: false },
+    );
+  }
+  cols.push(
+    { key: 'combined', label: '综合分', left: false },
+    { key: 'nt_combined', label: '去截断综合', left: false },
+    { key: 'four_domain', label: '四领域均值', left: false },
+    { key: 'website', label: 'Website', left: false },
+    { key: 'uicomponent', label: 'UI', left: false },
+    { key: 'dataviz', label: 'DataViz', left: false },
+    { key: 'svg', label: 'SVG', left: false },
+    { key: 'game_3d', label: 'Game+3D', left: false },
+    { key: 'game', label: 'Game', left: false },
+    { key: '3d', label: '3D', left: false },
+    { key: 'trunc_total', label: '截断(四+G3D)', left: false },
+  );
+  return cols;
+}
+
+function getVal(row, key) {
+  if (key === 'nt_combined') return row.nt ? row.nt.combined : row.combined;
+  if (key === 'trunc_total') return row.nt ? row.nt.trunc_total : -1;
+  if (key === 'rank') return row.rank === null ? 9999 : row.rank;
+  if (key === 'ref_rank') return row.ref_rank === null ? 9999 : row.ref_rank;
+  return row[key];
+}
+
+function scoreCell(row, key, bold=false) {
+  const main = fmt(row[key]);
+  const cls = bold ? 'score-main' : '';
+  if (state.showDual && row.is_ours && row.nt && row.nt[key] !== undefined && Math.abs(row.nt[key] - row[key]) > 0.005) {
+    return `<span class="${cls}">${main}</span> <span class="score-nt">/ ${fmt(row.nt[key])}</span>`;
+  }
+  return `<span class="${cls}">${main}</span>`;
+}
+
+function renderTable() {
+  const cols = getColumns();
+  document.getElementById('tableHead').innerHTML = '<tr>' + cols.map(c => {
+    const ind = state.sortKey === c.key ? (state.sortAsc ? '▲' : '▼') : '';
+    return `<th class="${c.left ? 'left' : ''}" data-key="${c.key}">${c.label}<span class="sort-ind">${ind}</span></th>`;
+  }).join('') + '</tr>';
+
+  let rows = DATA.rows.slice();
+  if (state.tab === 'ours') rows = rows.filter(r => r.is_ours);
+  else if (state.tab === 'ref') rows = rows.filter(r => !r.is_ours);
+
+  if (state.dataset !== 'ALL') rows = rows.filter(r => r.dataset === state.dataset);
+  if (state.ctx !== 'ALL') rows = rows.filter(r => r.ctx === state.ctx);
+  if (state.search) {
+    const q = state.search.toLowerCase();
+    rows = rows.filter(r => r.model.toLowerCase().includes(q) || (r.dataset || '').toLowerCase().includes(q) || (r.tag || '').toLowerCase().includes(q));
+  }
+
+  rows.sort((a, b) => {
+    const va = getVal(a, state.sortKey);
+    const vb = getVal(b, state.sortKey);
+    if (va === null || va === undefined) return 1;
+    if (vb === null || vb === undefined) return -1;
+    if (typeof va === 'string') return state.sortAsc ? va.localeCompare(vb) : vb.localeCompare(va);
+    return state.sortAsc ? va - vb : vb - va;
+  });
+
+  document.getElementById('tableBody').innerHTML = rows.map(r => {
+    const trCls = r.rank === null ? 'baseline-row' : (r.is_ours ? 'ours-row' : '');
+    const [dsName, dsCls] = DS_LABELS[r.dataset] || [r.dataset || '-', 'b-ref'];
+    const ctxHtml = r.ctx === '256K' ? '<span class="badge b-256k">256K</span>' : (r.ctx === '128K' ? '<span class="badge b-128k">128K</span>' : '—');
+    let truncHtml = '—';
+    if (r.is_ours && r.nt) {
+      const t = r.nt.trunc_total;
+      const tcls = t === 0 ? 'trunc-zero' : (t >= 30 ? 'trunc-hi' : (t >= 10 ? 'trunc-mid' : ''));
+      truncHtml = `<span class="${tcls}">${t} (${r.nt.trunc_four}+${r.nt.trunc_g3d})</span>`;
+    }
+    const cells = cols.map(c => {
+      switch (c.key) {
+        case 'rank': return `<td>${r.rank !== null ? '#' + r.rank : '基准'}</td>`;
+        case 'ref_rank': return `<td>${r.ref_rank !== null ? '#' + r.ref_rank : '—'}</td>`;
+        case 'model': return `<td class="left"><span class="model-name">${r.model}</span>${r.tag && r.is_ours ? ` <span style="font-size:11px;color:var(--muted)">(${r.tag})</span>` : ''}</td>`;
+        case 'dataset': return `<td class="left"><span class="badge ${dsCls}">${dsName}</span></td>`;
+        case 'ctx': return `<td>${ctxHtml}</td>`;
+        case 'tokens_m': return `<td>${r.tokens_m !== null ? r.tokens_m.toFixed(0) + 'M' : '—'}</td>`;
+        case 'samples_k': return `<td>${r.samples_k !== null ? r.samples_k.toFixed(1) + 'k' : '—'}</td>`;
+        case 'combined': return `<td>${scoreCell(r, 'combined', true)}</td>`;
+        case 'nt_combined': return `<td>${r.is_ours && r.nt ? `<span class="score-nt" style="font-weight:600">${fmt(r.nt.combined)}</span>` : '—'}</td>`;
+        case 'four_domain': return `<td>${scoreCell(r, 'four_domain')}</td>`;
+        case 'website': return `<td>${scoreCell(r, 'website')}</td>`;
+        case 'uicomponent': return `<td>${scoreCell(r, 'uicomponent')}</td>`;
+        case 'dataviz': return `<td>${scoreCell(r, 'dataviz')}</td>`;
+        case 'svg': return `<td>${scoreCell(r, 'svg')}</td>`;
+        case 'game_3d': return `<td>${scoreCell(r, 'game_3d')}</td>`;
+        case 'game': return `<td>${scoreCell(r, 'game')}</td>`;
+        case '3d': return `<td>${scoreCell(r, '3d')}</td>`;
+        case 'trunc_total': return `<td>${truncHtml}</td>`;
+        default: return `<td>${r[c.key] ?? '—'}</td>`;
+      }
+    }).join('');
+    return `<tr class="${trCls}">${cells}</tr>`;
+  }).join('');
+
+  document.querySelectorAll('#tableHead th').forEach(th => {
+    th.onclick = () => {
+      const k = th.dataset.key;
+      if (state.sortKey === k) state.sortAsc = !state.sortAsc;
+      else {
+        state.sortKey = k;
+        state.sortAsc = (k === 'rank' || k === 'ref_rank' || k === 'model' || k === 'trunc_total');
+      }
+      renderTable();
+    };
+  });
+}
+
+function renderChart() {
+  const seriesDef = [
+    { id: 'deepseek_balanced', label: 'deepseek_balanced (128K)', color: '#2563eb', filter: r => r.dataset === 'deepseek_balanced' },
+    { id: 'glm_balanced_256k', label: 'glm_balanced (256K)', color: '#7c3aed', filter: r => r.dataset === 'glm_balanced' && r.ctx === '256K' },
+    { id: 'glm_balanced_128k', label: 'glm_balanced (128K 旧)', color: '#c084fc', dash: '5,4', filter: r => r.dataset === 'glm_balanced' && r.ctx === '128K' },
+    { id: 'deepseek_glm_balanced', label: 'deepseek_glm_balanced (128K)', color: '#ea580c', filter: r => r.dataset === 'deepseek_glm_balanced' },
+    { id: 'deepseek_original', label: 'deepseek_original (128K)', color: '#16a34a', filter: r => r.dataset === 'deepseek_original' },
+  ];
+  const baseRow = DATA.rows.find(r => r.model === 'qwen36_35b_a3b_base');
+  const getY = r => state.ymode === 'nt_combined' && r.nt ? r.nt.combined : r.combined;
+  const getX = r => r[state.xmode];
+
+  const allPts = [];
+  const seriesData = seriesDef.map(s => {
+    let pts = DATA.rows.filter(r => r.is_ours && s.filter(r) && getX(r) !== null && getX(r) !== undefined);
+    if (baseRow) pts = [baseRow, ...pts];
+    pts.sort((a, b) => getX(a) - getX(b));
+    pts.forEach(p => allPts.push({ x: getX(p), y: getY(p) }));
+    return { ...s, pts };
+  }).filter(s => s.pts.length > 1);
+
+  const W = 1120, H = 460, pad = { t: 24, r: 165, b: 48, l: 56 };
+  const maxX = Math.max(10, ...allPts.map(p => p.x)) * 1.06;
+  const yFloor = Math.floor(Math.min(30, ...allPts.map(p => p.y)) / 5) * 5;
+  const yCeil = Math.ceil(Math.max(68, ...allPts.map(p => p.y)) / 5) * 5;
+
+  const sx = x => pad.l + (x / maxX) * (W - pad.l - pad.r);
+  const sy = y => pad.t + (1 - (y - yFloor) / (yCeil - yFloor)) * (H - pad.t - pad.b);
+
+  let svg = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:1160px;height:auto;display:block;">`;
+  for (let y = yFloor; y <= yCeil; y += 5) {
+    const py = sy(y);
+    svg += `<line x1="${pad.l}" y1="${py}" x2="${W - pad.r}" y2="${py}" stroke="#e2e8f0" stroke-width="1"/>`;
+    svg += `<text x="${pad.l - 8}" y="${py + 4}" text-anchor="end" font-size="11" fill="#64748b">${y}</text>`;
+  }
+  const refs = [
+    { name: 'FW-GLM-5.3 (66.17)', y: 66.17, color: '#9333ea' },
+    { name: 'claude-opus-4.8 (60.58)', y: 60.58, color: '#0f766e' },
+    { name: 'claude-sonnet-4.6 (58.47)', y: 58.47, color: '#64748b' },
+    { name: 'Qwen3.6 Base (53.60)', y: 53.60, color: '#475569' },
+  ];
+  refs.forEach(rf => {
+    if (rf.y >= yFloor && rf.y <= yCeil) {
+      const py = sy(rf.y);
+      svg += `<line x1="${pad.l}" y1="${py}" x2="${W - pad.r}" y2="${py}" stroke="${rf.color}" stroke-width="1.2" stroke-dasharray="4,4" opacity="0.65"/>`;
+      svg += `<text x="${W - pad.r + 6}" y="${py + 4}" font-size="11" fill="${rf.color}">${rf.name}</text>`;
+    }
+  });
+
+  const xTicks = 6;
+  for (let i = 0; i <= xTicks; i++) {
+    const xv = (maxX / xTicks) * i;
+    const px = sx(xv);
+    svg += `<line x1="${px}" y1="${pad.t}" x2="${px}" y2="${H - pad.b}" stroke="#f1f5f9" stroke-width="1"/>`;
+    const lbl = state.xmode === 'tokens_m' ? Math.round(xv) + 'M' : (state.xmode === 'samples_k' ? xv.toFixed(0) + 'k' : Math.round(xv));
+    svg += `<text x="${px}" y="${H - pad.b + 18}" text-anchor="middle" font-size="11" fill="#64748b">${lbl}</text>`;
+  }
+
+  seriesData.forEach(s => {
+    const d = s.pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${sx(getX(p)).toFixed(1)},${sy(getY(p)).toFixed(1)}`).join(' ');
+    svg += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2.4" ${s.dash ? `stroke-dasharray="${s.dash}"` : ''}/>`;
+    s.pts.forEach(p => {
+      const cx = sx(getX(p)).toFixed(1), cy = sy(getY(p)).toFixed(1);
+      svg += `<circle cx="${cx}" cy="${cy}" r="4.5" fill="${s.color}" stroke="#fff" stroke-width="1.5"><title>${p.model}\n综合分(含截断): ${p.combined}\n去截断: ${p.nt ? p.nt.combined : '-'}\nStep: ${p.step ?? '-'} | Tokens: ${p.tokens_m ?? '-'}M | Samples: ${p.samples_k ?? '-'}k</title></circle>`;
+    });
+  });
+
+  svg += `</svg>`;
+  document.getElementById('chartContainer').innerHTML = svg;
+  document.getElementById('chartLegend').innerHTML = seriesData.map(s =>
+    `<span class="legend-item"><span class="swatch" style="background:${s.color}"></span>${s.label}</span>`
+  ).join('');
+}
+
+function renderPending() {
+  const el = document.getElementById('pendingSection');
+  if (!DATA.pending || !DATA.pending.length) {
+    el.innerHTML = '<h3>待评测队列</h3><div class="subtitle">当前无排队待测模型</div>';
+    return;
+  }
+  el.innerHTML = `<h3>待评测 / 生成中模型（共 ${DATA.pending.length} 个）</h3>
+    <div class="pending-list">${DATA.pending.map(p =>
+      `<span class="pending-chip">${p.model} [${p.ctx}${p.tag ? ' · ' + p.tag : ''}]</span>`
+    ).join('')}</div>`;
+}
+
+function updateView() {
+  const isChart = state.tab === 'chart';
+  document.getElementById('tableView').classList.toggle('hidden', isChart);
+  document.getElementById('chartView').classList.toggle('hidden', !isChart);
+  if (isChart) renderChart();
+  else renderTable();
+}
+
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.tab = btn.dataset.tab;
+    updateView();
+  };
+});
+document.getElementById('searchInput').oninput = e => { state.search = e.target.value.trim(); updateView(); };
+document.getElementById('datasetFilter').onchange = e => { state.dataset = e.target.value; updateView(); };
+document.getElementById('ctxFilter').onchange = e => { state.ctx = e.target.value; updateView(); };
+document.getElementById('showDual').onchange = e => { state.showDual = e.target.checked; updateView(); };
+
+document.querySelectorAll('[data-ymode]').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('[data-ymode]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.ymode = btn.dataset.ymode;
+    renderChart();
+  };
+});
+document.querySelectorAll('[data-xmode]').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('[data-xmode]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.xmode = btn.dataset.xmode;
+    renderChart();
+  };
+});
+
+renderKPIs();
+renderPending();
+updateView();
+</script>
+</body>
+</html>
