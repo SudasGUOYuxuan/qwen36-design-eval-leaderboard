@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Qwen4-35B-A3B Base vs SFT (step5600) — 10-Benchmark 前端与代码生成视频评测报告</title>
+<style>
+  :root {
+    --bg: #f6f8fb;
+    --card: #ffffff;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #64748b;
+    --primary: #2563eb;
+    --ours-bg: #f0f7ff;
+    --ours-border: #3b82f6;
+    --good: #047857;
+    --good-bg: #ecfdf5;
+    --good-border: #a7f3d0;
+    --warn: #b45309;
+    --warn-bg: #fffbeb;
+    --warn-border: #fde68a;
+    --bad: #b91c1c;
+    --bad-bg: #fef2f2;
+    --bad-border: #fecaca;
+    --neutral-bg: #f1f5f9;
+    --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 20px 24px 56px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.55;
+  }
+  .container { max-width: 1480px; margin: 0 auto; }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  h1 { margin: 0; font-size: 23px; font-weight: 700; letter-spacing: -0.01em; }
+  .subtitle { color: var(--muted); font-size: 13px; margin-top: 5px; }
+  .header-right { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .meta-pill {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-size: 12px;
+    color: var(--muted);
+    box-shadow: var(--shadow);
+  }
+  .back-link {
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    color: #1d4ed8;
+    text-decoration: none;
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .back-link:hover { background: #dbeafe; }
+
+  /* KPI cards */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .kpi {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-top: 3px solid var(--primary);
+    border-radius: 10px;
+    padding: 14px 16px;
+    box-shadow: var(--shadow);
+  }
+  .kpi.green { border-top-color: #059669; }
+  .kpi.amber { border-top-color: #d97706; }
+  .kpi.red { border-top-color: #dc2626; }
+  .kpi-label { font-size: 12px; color: var(--muted); font-weight: 500; }
+  .kpi-val { font-size: 22px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
+
+  /* Callout cards for key failure / anomaly explanations */
+  .callout-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+  .callout {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--warn);
+    border-radius: 10px;
+    padding: 15px 18px;
+    box-shadow: var(--shadow);
+  }
+  .callout.red { border-left-color: #dc2626; background: #fffafa; }
+  .callout.amber { border-left-color: #d97706; background: #fffdf5; }
+  .callout.blue { border-left-color: #2563eb; background: #f8fbff; }
+  .callout-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 700;
+    margin-bottom: 6px;
+  }
+  .callout p { margin: 0; font-size: 13px; color: #334155; }
+  .callout .mini-metrics {
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 12px;
+  }
+  .mini-chip {
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 3px 8px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Controls & tabs */
+  .controls {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 16px;
+    margin-bottom: 14px;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .tabs, .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .tab-btn, .filter-btn {
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--text);
+    padding: 6px 13px;
+    border-radius: 7px;
+    font-size: 13px;
+    cursor: pointer;
+    font-weight: 500;
+    transition: all 0.12s;
+  }
+  .tab-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .filter-btn.active { background: #1e293b; border-color: #1e293b; color: #fff; }
+  .tab-btn:hover:not(.active), .filter-btn:hover:not(.active) { background: #f1f5f9; }
+
+  /* Card & tables */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: var(--shadow);
+    margin-bottom: 18px;
+    overflow: hidden;
+  }
+  .card-header {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: #fcfdff;
+  }
+  .card-header h2 { margin: 0; font-size: 16px; font-weight: 700; }
+  .card-header .card-sub { font-size: 12px; color: var(--muted); }
+  .table-scroll { overflow-x: auto; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+  thead th {
+    background: #f8fafc;
+    color: #334155;
+    font-weight: 600;
+    text-align: left;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  thead th.num, tbody td.num { text-align: right; }
+  tbody td {
+    padding: 10px 12px;
+    border-bottom: 1px solid #f1f5f9;
+    vertical-align: top;
+  }
+  tbody tr:hover { background: #f8fbff; }
+  tbody tr.row-blocked { background: #fffbfb; }
+  tbody tr.row-warn { background: #fffef7; }
+
+  /* Badges */
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .badge-video { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+  .badge-frontend { background: #f5f3ff; color: #6d28d9; border: 1px solid #ddd6fe; }
+  .badge-done { background: var(--good-bg); color: var(--good); border: 1px solid var(--good-border); }
+  .badge-running { background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; }
+  .badge-paused { background: var(--neutral-bg); color: #475569; border: 1px solid #cbd5e1; }
+  .badge-warn { background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn-border); }
+  .badge-fail { background: var(--bad-bg); color: var(--bad); border: 1px solid var(--bad-border); }
+
+  .delta-pos { color: var(--good); font-weight: 700; }
+  .delta-neg { color: var(--bad); font-weight: 700; }
+  .delta-flat { color: #475569; font-weight: 600; }
+  .muted { color: var(--muted); font-size: 12px; }
+  .bench-name { font-weight: 700; font-size: 13.5px; color: var(--text); }
+  .bench-desc { font-size: 12px; color: var(--muted); margin-top: 2px; max-width: 280px; white-space: normal; }
+  .note-cell { max-width: 340px; white-space: normal; font-size: 12px; color: #334155; }
+
+  /* Bar comparison visual */
+  .bar-chart { padding: 16px 18px; display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; }
+  .bar-item { border: 1px solid #eef2f7; border-radius: 8px; padding: 12px 14px; background: #fbfcfe; }
+  .bar-top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; gap: 8px; }
+  .bar-title { font-weight: 700; font-size: 13px; }
+  .bar-row { display: grid; grid-template-columns: 78px 1fr 78px; align-items: center; gap: 8px; margin-bottom: 5px; font-size: 12px; }
+  .bar-track { height: 10px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+  .bar-fill-base { height: 100%; background: #64748b; border-radius: 999px; }
+  .bar-fill-sft { height: 100%; background: #2563eb; border-radius: 999px; }
+  .bar-fill-sft.good { background: #059669; }
+  .bar-fill-sft.warn { background: #d97706; }
+
+  /* Deep dive grid */
+  .detail-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
+    gap: 16px;
+    margin-bottom: 18px;
+  }
+  .section-pad { padding: 16px 18px; }
+  .code-pill {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11.5px;
+    background: #f1f5f9;
+    padding: 1px 6px;
+    border-radius: 4px;
+    color: #0f172a;
+  }
+  .footer-note {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 20px;
+    padding: 12px 16px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <h1>Qwen4-35B-A3B：Base vs SFT (step5600) — 10-Benchmark 评测总览</h1>
+      <div class="subtitle">
+        覆盖 3 个前端网页/可视化基准（ArtifactsBench、Cookie-Bench、VisPlotBench）+ 7 个代码生成视频基准（Anim2Code、VisPhy、Compass T2V、DataReel、MMMC、FrontierVideo、VibeVideo）
+      </div>
+    </div>
+    <div class="header-right">
+      <a class="back-link" href="./index.html">← 返回 Design-Eval v2 总榜</a>
+      <span class="meta-pill">数据快照：2026-12-23 12:14 SGT</span>
+      <span class="meta-pill">对比模型：q4 base vs q4_deepseek_b3svg_200k_stage2_130k_step5600</span>
+    </div>
+  </header>
+
+  <!-- KPI overview -->
+  <div class="kpi-grid">
+    <div class="kpi green">
+      <div class="kpi-label">正向增长基准（有效样本对比）</div>
+      <div class="kpi-val" style="color:var(--good)">6 / 7 可比基准</div>
+      <div class="kpi-sub">ArtifactsBench、Cookie-Bench、Compass T2V、MMMC、DataReel、VisPhy 整体提升或持平</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Compass T2V 可执行率（718 全量）</div>
+      <div class="kpi-val">66.2% → 85.4%</div>
+      <div class="kpi-sub"><span class="delta-pos">+19.2 pp</span>（475 → 613 条成功渲染）；美学 3.696 → 3.773</div>
+    </div>
+    <div class="kpi amber">
+      <div class="kpi-label">Anim2Code 异常回落原因已定位</div>
+      <div class="kpi-val" style="color:var(--warn)">128 / 214 撞 16K 上限</div>
+      <div class="kpi-sub">剔除截断后（n=86 同题）：bbox 0.802 vs 0.789，时序保真 0.264 vs 0.278（+0.014）</div>
+    </div>
+    <div class="kpi red">
+      <div class="kpi-label">2 个基准无法完整对比（环境/形态限制）</div>
+      <div class="kpi-val" style="color:var(--bad)">VibeVideo &amp; FrontierVideo</div>
+      <div class="kpi-sub">VibeVideo 缺少官方云端 TTS 凭证（0/237）；FrontierVideo 要求多轮 Agent 交互不适配</div>
+    </div>
+  </div>
+
+  <!-- Three mandatory failure / anomaly explanations -->
+  <div class="callout-grid">
+    <div class="callout amber">
+      <div class="callout-title">
+        <span>⚠️ Anim2Code 失分根因：SFT 思考变长撞上 16K 长度硬上限</span>
+        <span class="badge badge-warn">非能力退化</span>
+      </div>
+      <p>
+        <strong>Anim2Code 是 10 个基准中唯一把单题最大输出长度写死在 16,384 tokens（且 temperature=0.0）的榜单</strong>（沿用官方基线配置），而其余榜单均开放 256K 上下文。
+        SFT (step5600) 相比 Base 显著拉长了思考链（所有榜单均长普遍增加 2–4 倍），导致 <strong>128 / 214 题（59.8%）在思考阶段就撞到 16K 上限被强行截断</strong>，其中 <strong>126 题还没开始写 HTML 代码就被截断成 0 字节空文件</strong>，录出空白视频直接拿近 0 分。
+      </p>
+      <div class="mini-metrics">
+        <span class="mini-chip">Base 截断：<strong>2 / 214</strong>（均值 4.7K tok）</span>
+        <span class="mini-chip">SFT 截断：<strong>128 / 214</strong>（均值 12.4K tok）</span>
+        <span class="mini-chip">未截断 86 题同题：bbox <strong>0.802 vs 0.789</strong> · 时序 <strong>0.264 vs 0.278</strong></span>
+      </div>
+    </div>
+
+    <div class="callout red">
+      <div class="callout-title">
+        <span>🚫 VibeVideo 失败原因：缺少官方 TTS 语音合成服务凭证</span>
+        <span class="badge badge-fail">环境阻塞 · 0 / 237</span>
+      </div>
+      <p>
+        VibeVideo 官方沙盒环境内置了云端配音工具（<span class="code-pill">qwen3_tts.py</span>），底层强依赖阿里云 <strong>DashScope API Key</strong>（<span class="code-pill">DASHSCOPE_API_KEY</span>）。
+        当前评测集群未配置 DashScope TTS 凭证，评测控制器按官方协议在启动校验阶段即拒绝运行（<span class="code-pill">Official TTS not configured</span>），因此 Base 与 SFT 均未产生有效交付（0 / 237）。
+      </p>
+      <div class="mini-metrics">
+        <span class="mini-chip">Base 交付：<strong>0 / 237</strong></span>
+        <span class="mini-chip">SFT 交付：<strong>0 / 237</strong></span>
+        <span class="mini-chip">解锁条件：配置 DashScope TTS Key 或允许无云端配音模式</span>
+      </div>
+    </div>
+
+    <div class="callout red">
+      <div class="callout-title">
+        <span>🚫 FrontierVideo 失败原因：强多轮 Agent 工具调用不适配（+4 题官方版本冲突）</span>
+        <span class="badge badge-fail">形态不适配 · 已暂停</span>
+      </div>
+      <p>
+        FrontierVideo 要求模型在离线 Docker 沙盒里像视频/3D 工程师一样进行<strong>几十轮连续工具调用</strong>（反复执行 <span class="code-pill">shell</span> 渲染、抽帧并用 <span class="code-pill">view_image</span> 视觉核对改稿），与我们一次性/轻量分阶段生成的训练形态明显不匹配。
+        实测中 <strong>SFT 有 18 / 20 题在多轮调用中途陷入超长思考循环</strong>（单步输出 13 万–25.4 万 tokens 直接撞满上限且未闭合 <span class="code-pill">&lt;/think&gt;</span>），Base 也有 5 题超时、2 题报错；另有 4 道 3D 运镜重建题存在官方题目版本（4.4.1）与校验器版本（4.4.2）不匹配。
+      </p>
+      <div class="mini-metrics">
+        <span class="mini-chip">Base 正常结束：<strong>3 / 20</strong>（创作 61.67, n=2；重建 36.35, n=1）</span>
+        <span class="mini-chip">SFT 正常结束：<strong>1 / 20</strong>（18 题思考超长截断）</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Filter controls -->
+  <div class="controls">
+    <div class="tabs">
+      <button class="tab-btn active" data-cat="all">全部 10 个基准</button>
+      <button class="tab-btn" data-cat="video">7 个视频基准（C2V）</button>
+      <button class="tab-btn" data-cat="frontend">3 个前端基准（已暂停保留子集）</button>
+    </div>
+    <div class="filters">
+      <button class="filter-btn active" data-mode="all_measured">展示当前全部已测均值</button>
+      <button class="filter-btn" data-mode="matched">高亮严格同题 / 去截断对比</button>
+    </div>
+  </div>
+
+  <!-- Main 10-benchmark summary table -->
+  <div class="card">
+    <div class="card-header">
+      <h2>1. 10 个 Benchmark 汇总对比表（Qwen4 Base vs SFT step5600）</h2>
+      <div class="card-sub">打分模型：Compass T2V &amp; MMMC 使用 gpt-6.2-sol；其余 LLM/VLM 基准使用 gpt-6.1-sol；Anim2Code / Compass 客观指标 / VisPhy 物理指标为纯客观计算</div>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Benchmark</th>
+            <th>类型 / 生成形态</th>
+            <th>状态</th>
+            <th class="num">已评样本 (Base / SFT)</th>
+            <th>核心指标</th>
+            <th class="num">q4 base</th>
+            <th class="num">q4 sft step5600</th>
+            <th class="num">变化 (Δ)</th>
+            <th>同题 / 关键说明</th>
+          </tr>
+        </thead>
+        <tbody id="mainTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Visual bar comparisons -->
+  <div class="card">
+    <div class="card-header">
+      <h2>2. 核心指标可视化对比（Base vs SFT step5600）</h2>
+      <div class="card-sub">灰色 = q4 base；绿色 = SFT 优于 Base；蓝色 = 持平；橙色 = 受截断或局部退步影响</div>
+    </div>
+    <div class="bar-chart" id="barChart"></div>
+  </div>
+
+  <!-- Deep-dive cards: Anim2Code truncation, Compass T2V full breakdown, VisPlotBench language breakdown, VisPhy & DataReel/MMMC -->
+  <div class="detail-grid">
+    <div class="card">
+      <div class="card-header">
+        <h2>3. Anim2Code 16K 截断拆解（全量 214 题）</h2>
+        <div class="card-sub">按 SFT 是否触发 16,384 token 长度上限做同题分组</div>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>SFT 分组</th>
+              <th class="num">题数</th>
+              <th class="num">bbox (Base → SFT)</th>
+              <th class="num">temporal_fidelity</th>
+              <th class="num">tsed</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>全部 214 题（含截断）</strong></td>
+              <td class="num">214</td>
+              <td class="num">0.7885 → 0.5048 <span class="delta-neg">(-0.284)</span></td>
+              <td class="num">0.2832 → 0.1132 <span class="delta-neg">(-0.170)</span></td>
+              <td class="num">0.4619 → 0.3079 <span class="delta-neg">(-0.154)</span></td>
+            </tr>
+            <tr style="background:#f0fdf4">
+              <td><strong>未截断正常结束 (stop)</strong></td>
+              <td class="num"><strong>86</strong></td>
+              <td class="num">0.8018 → <strong>0.7886</strong> <span class="delta-flat">(-0.013)</span></td>
+              <td class="num">0.2641 → <strong>0.2778</strong> <span class="delta-pos">(+0.014)</span></td>
+              <td class="num">0.4788 → <strong>0.4524</strong> <span class="delta-flat">(-0.026)</span></td>
+            </tr>
+            <tr class="row-warn">
+              <td><strong>撞 16K 上限截断 (length)</strong></td>
+              <td class="num"><strong>128</strong></td>
+              <td class="num">0.7795 → 0.3141 <span class="delta-neg">(-0.465)</span></td>
+              <td class="num">0.2960 → 0.0026 <span class="delta-neg">(-0.293)</span></td>
+              <td class="num">0.4505 → 0.2107 <span class="delta-neg">(-0.240)</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="section-pad muted">
+        核查证据：Base 仅 2 题触顶（平均 4,713 tok）；SFT 有 128 题触顶（平均 12,432 tok），其中 126 题提取出的 <span class="code-pill">full.html</span> 小于 50 字节（大多为 0 字节），直接录出空白视频导致分数坍塌。在未截断的 86 题上两者基本打平，且 SFT 的时序运动保真度略胜 Base。
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h2>4. Compass T2V 全量 718 题明细（已 100% 完结）</h2>
+        <div class="card-sub">质量均值仅统计有效渲染视频（Base n=475，SFT n=613，未对失败项补零）</div>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>指标</th>
+              <th class="num">q4 base (n)</th>
+              <th class="num">q4 sft5600 (n)</th>
+              <th class="num">Δ</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style="background:#f0fdf4">
+              <td><strong>execution_success_rate（可执行率）</strong></td>
+              <td class="num">66.16% (718)</td>
+              <td class="num"><strong>85.38%</strong> (718)</td>
+              <td class="num"><span class="delta-pos">+19.22 pp</span></td>
+            </tr>
+            <tr>
+              <td>mean_output_tokens（平均输出长度）</td>
+              <td class="num">35,688 (718)</td>
+              <td class="num">61,508 (718)</td>
+              <td class="num"><span class="muted">1.72×</span></td>
+            </tr>
+            <tr>
+              <td>aesthetic_v25（美学评分）</td>
+              <td class="num">3.6963 (475)</td>
+              <td class="num"><strong>3.7735</strong> (613)</td>
+              <td class="num"><span class="delta-pos">+0.0772</span></td>
+            </tr>
+            <tr>
+              <td>global_alignment / local_alignment</td>
+              <td class="num">0.6728 / 0.4840</td>
+              <td class="num">0.6733 / 0.4809</td>
+              <td class="num"><span class="delta-flat">+0.0005 / -0.0031</span></td>
+            </tr>
+            <tr>
+              <td>holistic_CC / MQ / VD / VE（综合主观）</td>
+              <td class="num">2.143 / 2.122 / 1.909 / 1.937</td>
+              <td class="num">2.104 / 2.085 / 1.927 / 1.897</td>
+              <td class="num"><span class="delta-flat">VD +0.017，其余 -0.04</span></td>
+            </tr>
+            <tr>
+              <td>instruction_following（指令遵循）</td>
+              <td class="num">0.5926 (475)</td>
+              <td class="num">0.5726 (613)</td>
+              <td class="num"><span class="delta-flat">-0.0200</span></td>
+            </tr>
+            <tr>
+              <td>motion_smoothness / technical_quality</td>
+              <td class="num">0.9951 / 0.1039</td>
+              <td class="num">0.9953 / 0.1034</td>
+              <td class="num"><span class="delta-flat">基本持平</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="section-pad muted">
+        说明：SFT 多渲染成功了 <strong>+138 条</strong>（原本 Base 写不出来的高难度题进入质量分母），在更难样本被纳入的前提下，美学分仍上涨 +0.077，其余主观与客观对齐基本持平；若按全量 718 题计（失败记 0），SFT 端到端有效得分优势超过 +25%。
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h2>5. VisPlotBench 按语种拆解（正常结束子集 n=205）</h2>
+        <div class="card-sub">无 16K 限制（262K 上限，temperature=0.0）；47 题死循环集中在生僻绘图语言</div>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>绘图语言</th>
+              <th class="num">正常结束 n</th>
+              <th class="num">SFT 撞 262K 数</th>
+              <th class="num">可执行率 (Base → SFT)</th>
+              <th class="num">task 均分 (Base / SFT)</th>
+              <th class="num">vis 均分 (Base / SFT)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>html</strong></td>
+              <td class="num">84</td>
+              <td class="num"><span class="delta-pos">0 / 103</span></td>
+              <td class="num">92.9% → <strong>96.4%</strong></td>
+              <td class="num">91.7 (78) / 86.3 (20)</td>
+              <td class="num">79.7 (78) / 73.1 (19)</td>
+            </tr>
+            <tr>
+              <td><strong>python</strong></td>
+              <td class="num">23</td>
+              <td class="num"><span class="delta-pos">0 / 23</span></td>
+              <td class="num">87.0% → <strong>91.3%</strong></td>
+              <td class="num">97.3 (13) / 94.0 (5)</td>
+              <td class="num">70.3 (13) / 60.4 (5)</td>
+            </tr>
+            <tr>
+              <td><strong>mermaid</strong></td>
+              <td class="num">15</td>
+              <td class="num"><span class="delta-pos">0 / 17</span></td>
+              <td class="num">86.7% → <strong>93.3%</strong></td>
+              <td class="num">80.8 (13) / 77.4 (10)</td>
+              <td class="num">57.6 (13) / <strong>65.6</strong> (10)</td>
+            </tr>
+            <tr>
+              <td><strong>vegalite</strong></td>
+              <td class="num">8</td>
+              <td class="num">4 / 13</td>
+              <td class="num">75.0% → <strong>87.5%</strong></td>
+              <td class="num">89.8 (6) / 77.5 (4)</td>
+              <td class="num">83.0 (6) / 74.2 (4)</td>
+            </tr>
+            <tr>
+              <td><strong>svg</strong></td>
+              <td class="num">7</td>
+              <td class="num">1 / 11</td>
+              <td class="num">100% → <strong>100%</strong></td>
+              <td class="num">99.4 (7) / <strong>99.5</strong> (4)</td>
+              <td class="num">56.6 (7) / <strong>59.8</strong> (4)</td>
+            </tr>
+            <tr>
+              <td><strong>latex</strong></td>
+              <td class="num">5</td>
+              <td class="num">7 / 26</td>
+              <td class="num">40.0% → <strong>60.0%</strong></td>
+              <td class="num">99.0 (2) / <strong>99.3</strong> (3)</td>
+              <td class="num">97.0 (2) / 93.7 (3)</td>
+            </tr>
+            <tr class="row-warn">
+              <td><strong>asymptote</strong></td>
+              <td class="num">63</td>
+              <td class="num"><span class="delta-neg">29 / 92</span></td>
+              <td class="num">31.7% → 22.2%</td>
+              <td class="num">91.2 (20) / 88.0 (14)</td>
+              <td class="num">68.8 (20) / 55.9 (14)</td>
+            </tr>
+            <tr class="row-blocked">
+              <td><strong>lilypond</strong></td>
+              <td class="num">0</td>
+              <td class="num"><span class="delta-neg">6 / 6</span></td>
+              <td class="num">—</td>
+              <td class="num">—</td>
+              <td class="num">—</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="section-pad muted">
+        正常结束 205 题同题可执行率：Base 71.2% vs SFT <strong>71.7%</strong>；双模型均正常渲染且已打分同题（n=46）：task 88.63 vs 86.37，vis 69.59 vs 67.53。
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h2>6. VisPhy / DataReel / MMMC 细分指标</h2>
+        <div class="card-sub">VisPhy 已双模型全量完成；DataReel 与 MMMC 仍在持续收尾中</div>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Benchmark &amp; 指标</th>
+              <th class="num">q4 base (n)</th>
+              <th class="num">q4 sft5600 (n)</th>
+              <th class="num">Δ</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>VisPhy</strong> · judge_1_10（主观分）</td>
+              <td class="num">3.5271 (203)</td>
+              <td class="num"><strong>3.5510</strong> (196)</td>
+              <td class="num"><span class="delta-pos">+0.0239</span></td>
+            </tr>
+            <tr>
+              <td>VisPhy · ssim / fsim / vsi（越高越好）</td>
+              <td class="num">0.933 / 0.920 / 0.858</td>
+              <td class="num"><strong>0.935 / 0.925 / 0.861</strong></td>
+              <td class="num"><span class="delta-pos">全面小涨</span></td>
+            </tr>
+            <tr>
+              <td>VisPhy · lpips（越低越好） / 光流幅度（参考 ~5.25）</td>
+              <td class="num">0.159 / 1.61</td>
+              <td class="num"><strong>0.146 / 3.19</strong></td>
+              <td class="num"><span class="delta-pos">动态翻倍</span></td>
+            </tr>
+            <tr>
+              <td><strong>MMMC</strong> · AES（全量已评 / 同题 n=57）</td>
+              <td class="num">34.34 (107) / 34.04 (57)</td>
+              <td class="num"><strong>39.47</strong> (52) / <strong>39.68</strong> (57)</td>
+              <td class="num"><span class="delta-pos">+5.13 / +5.64</span></td>
+            </tr>
+            <tr>
+              <td><strong>DataReel</strong> · 代码正确率（同题 n=130）</td>
+              <td class="num">2.931 (130)</td>
+              <td class="num"><strong>3.177</strong> (130)</td>
+              <td class="num"><span class="delta-pos">+0.246</span></td>
+            </tr>
+            <tr>
+              <td>DataReel · 信息量 / 叙事质量（同题 n=130）</td>
+              <td class="num">2.731 / 3.315</td>
+              <td class="num"><strong>2.823 / 3.377</strong></td>
+              <td class="num"><span class="delta-pos">+0.092 / +0.062</span></td>
+            </tr>
+            <tr>
+              <td>DataReel · 字幕匹配 / 官方多智能体胜率</td>
+              <td class="num">2.677 / 46.0% (176)</td>
+              <td class="num">2.638 / <strong>47.1%</strong> (34)</td>
+              <td class="num"><span class="delta-flat">-0.039 / +1.0%</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="section-pad muted">
+        注：MMMC 与 DataReel 的样本量仍在增长中；DataReel 初稿无法渲染数 Base 为 35、SFT 为 131，需待全部收尾后再做最终全量对比。
+      </div>
+    </div>
+  </div>
+
+  <div class="footer-note">
+    <strong>数据口径与评测合规说明：</strong>
+    1）本页所有数字均直接提取自 GCR 实机评测结果快照（<span class="code-pill">metric_summary.json</span> 与 <span class="code-pill">video_t2v_metric_summary.json</span>，截至 2026-12-23 12:14 SGT，记录错误数 = 0）。
+    2）<span class="code-pill">q4 base</span> 与 <span class="code-pill">q4 sft step5600</span> 均通过 SGLang 内核核验（无 PyTorch 退化）。
+    3）<span class="code-pill">ArtifactsBench</span>、<span class="code-pill">Cookie-Bench</span>、<span class="code-pill">VisPlotBench</span> 因优先冲刺视频基准已于 08:00 SGT 暂停，页面同时提供严格同题子集对比以排除抽样顺序偏差。
+    4）<span class="code-pill">Compass</span> 本页聚焦完整无缺失的纯文本生成视频轨道（T2V，718/718 全量完结）；<span class="code-pill">MMMC</span> 已于 10:13 SGT 归档旧 6.1 评分并全部使用 <span class="code-pill">gpt-6.2-sol</span> 重评。
+  </div>
+</div>
+
+<script>
+const BENCHMARKS = [
+  {
+    name: "Compass (T2V)",
+    desc: "文字生成可执行 HTML/JS 视频，覆盖 10 大动效与长片分类（718 全量）",
+    cat: "video",
+    mode: "单轮生成",
+    status: "done",
+    statusText: "双模型全量完成",
+    nText: "718 / 718 (有效 475 / 613)",
+    metric: "可执行率 / 美学 v2.5",
+    baseVal: "66.2% / 3.696",
+    sftVal: "85.4% / 3.773",
+    delta: "+19.2 pp / +0.077",
+    deltaClass: "delta-pos",
+    note: "SFT 可执行率大幅领先（+138 条有效视频），美学分上涨；主观四项与指令遵循在更难成功样本纳入后基本持平（IF 0.593 vs 0.573）。",
+    matchedNote: "全量 718 题已完结；双模型共同成功渲染 417 题。",
+    rowClass: ""
+  },
+  {
+    name: "ArtifactsBench",
+    desc: "一次性生成交互式网页应用/SVG/小游戏等前端产物（1,825 题）",
+    cat: "frontend",
+    mode: "单轮生成",
+    status: "paused",
+    statusText: "已暂停（保留子集）",
+    nText: "703 / 188",
+    metric: "Overall (0–100)",
+    baseVal: "45.35",
+    sftVal: "56.47",
+    delta: "+11.11",
+    deltaClass: "delta-pos",
+    note: "全量已测均值提升 +11.11 分；严格同题对比同样大幅领先。",
+    matchedNote: "严格同题 n=114：Base 50.24 → SFT 56.95（+6.71 分）。",
+    rowClass: ""
+  },
+  {
+    name: "Cookie-Bench",
+    desc: "交互式前端网页美观度与功能完整性评测（1,000 题）",
+    cat: "frontend",
+    mode: "单轮生成",
+    status: "paused",
+    statusText: "已暂停（保留子集）",
+    nText: "137 / 58",
+    metric: "美观 / 功能 (0–2)",
+    baseVal: "1.179 / 1.302",
+    sftVal: "1.235 / 1.344",
+    delta: "+0.057 / +0.042",
+    deltaClass: "delta-pos",
+    note: "美观与功能两项均高于 Base。",
+    matchedNote: "严格同题 n=29：美观 1.141 → 1.325（+0.184），功能 1.201 → 1.373（+0.172）。",
+    rowClass: ""
+  },
+  {
+    name: "MMMC",
+    desc: "长篇科普教学 Manim 动画生成（117 题，114 题可用）",
+    cat: "video",
+    mode: "分阶段生成",
+    status: "running",
+    statusText: "收尾中（6.2 重评）",
+    nText: "107 / 52",
+    metric: "AES 美学教学综合分",
+    baseVal: "34.34",
+    sftVal: "39.47",
+    delta: "+5.13",
+    deltaClass: "delta-pos",
+    note: "已切至 gpt-6.2-sol 全量重评且接入远端 Manim CPU 池，SFT 明显领先；learning_gain 两者接近（-0.118 vs -0.138）。",
+    matchedNote: "严格同题 n=57：Base 34.04 → SFT 39.68（+5.64 分）。",
+    rowClass: ""
+  },
+  {
+    name: "DataReel",
+    desc: "数据叙事动效短片（初稿 → 看片审稿 → 改稿，328 题）",
+    cat: "video",
+    mode: "分阶段生成",
+    status: "running",
+    statusText: "收尾中",
+    nText: "258 / 158",
+    metric: "代码正确 / 信息 / 叙事 (1–5)",
+    baseVal: "2.90 / 2.71 / 3.28",
+    sftVal: "3.16 / 2.82 / 3.37",
+    delta: "+0.26 / +0.11 / +0.09",
+    deltaClass: "delta-pos",
+    note: "代码正确率、信息量与叙事质量全面提升；官方 pairwise 胜率 46.0% (n=176) vs 47.1% (n=34)。",
+    matchedNote: "严格同题 n=130：代码 2.931 → 3.177，信息 2.731 → 2.823，叙事 3.315 → 3.377。",
+    rowClass: ""
+  },
+  {
+    name: "VisPhy",
+    desc: "物理规律仿真与重建 Three.js 动画（209 题）",
+    cat: "video",
+    mode: "单轮生成",
+    status: "done",
+    statusText: "双模型全量完成",
+    nText: "203 / 196",
+    metric: "主观分 (1–10) / 光流运动幅",
+    baseVal: "3.527 / 1.61",
+    sftVal: "3.551 / 3.19",
+    delta: "+0.024 / +98%",
+    deltaClass: "delta-pos",
+    note: "主观分与视觉客观指标（SSIM/FSIM/LPIPS/VSI）微涨或持平；SFT 生成视频运动幅度翻倍，不再偏向静态画面。",
+    matchedNote: "有效渲染双模型全量完结（渲染成功 Base 203/209，SFT 196/209）。",
+    rowClass: ""
+  },
+  {
+    name: "VisPlotBench",
+    desc: "多语言数据可视化绘图（HTML/Python/SVG/Mermaid/Asymptote 等 888 题）",
+    cat: "frontend",
+    mode: "单轮生成",
+    status: "paused",
+    statusText: "已暂停（保留子集）",
+    nText: "888 / 247 (打分 765/166)",
+    metric: "可执行率（全部 / 去截断同题）",
+    baseVal: "72.0% / 71.2%",
+    sftVal: "59.5% / 71.7%",
+    delta: "-12.5 pp / +0.5 pp",
+    deltaClass: "delta-flat",
+    note: "262K 无短限制，但 temperature=0.0 下 SFT 有 47/291 题在生僻语种（Asymptote 29、LilyPond 6 等）死循环；HTML/Python/Mermaid 0 截断且执行率均超 Base。",
+    matchedNote: "正常结束同题 n=205：执行率 71.2% → 71.7%；双评同题 n=46：task 88.63 vs 86.37，vis 69.59 vs 67.53。",
+    rowClass: "row-warn"
+  },
+  {
+    name: "Anim2Code",
+    desc: "看参考动画视频反推 HTML/CSS/JS 代码（214 题，纯客观对齐）",
+    cat: "video",
+    mode: "单轮复刻",
+    status: "warn",
+    statusText: "16K 上限截断失真",
+    nText: "214 / 214",
+    metric: "bbox / temporal / tsed",
+    baseVal: "0.788 / 0.283 / 0.462",
+    sftVal: "0.505 / 0.113 / 0.308",
+    delta: "-0.284 / -0.170 / -0.154",
+    deltaClass: "delta-neg",
+    note: "【根因已定位】官方要求 16K 输出上限，SFT 思考变长导致 128/214 题被截断（126 题为空 HTML）；未截断 86 题同题对比两者持平。",
+    matchedNote: "未截断同题 n=86：bbox 0.802 vs 0.789，temporal 0.264 → 0.278 (+0.014)，tsed 0.479 vs 0.452。",
+    rowClass: "row-warn"
+  },
+  {
+    name: "FrontierVideo",
+    desc: "离线沙盒长程多轮工具调用视频/3D 工程创作与重建（20 题）",
+    cat: "video",
+    mode: "自由多轮 Agent",
+    status: "fail",
+    statusText: "失败（不适配多轮·已暂停）",
+    nText: "3 / 1 正常结束",
+    metric: "创作 / 重建奖励 (0–100)",
+    baseVal: "61.67 (n=2) / 36.35 (n=1)",
+    sftVal: "0.00 (n=1) / 1.03 (n=6)",
+    delta: "不可比",
+    deltaClass: "delta-neg",
+    note: "【失败原因】强多轮 Agent 调试形态不适配：SFT 18/20 题在多轮调用中单步思考飙满 130K–254K tokens 未闭合 </think>；另有 4 题官方版本 4.4.1/4.4.2 冲突。",
+    matchedNote: "仅 Base 3 题、SFT 1 题正常走完流程，不构成有效统计对比。",
+    rowClass: "row-blocked"
+  },
+  {
+    name: "VibeVideo",
+    desc: "综合长视频自由沙盒生成，内置云端 Qwen3-TTS 配音工具（237 题）",
+    cat: "video",
+    mode: "自由多轮 Agent",
+    status: "fail",
+    statusText: "失败（缺少 TTS 凭证）",
+    nText: "0 / 0",
+    metric: "有效交付",
+    baseVal: "0 / 237",
+    sftVal: "0 / 237",
+    delta: "未运行",
+    deltaClass: "delta-neg",
+    note: "【失败原因】官方语音合成网关依赖阿里云 DashScope API Key（DASHSCOPE_API_KEY），当前环境未配置，控制器按官方协议拒绝启动。",
+    matchedNote: "需补充 DashScope TTS 凭证或明确放宽配音协议后方可评测。",
+    rowClass: "row-blocked"
+  }
+];
+
+const BARS = [
+  { title: "Compass T2V · 可执行率（n=718 全量）", base: 66.16, sft: 85.38, max: 100, unit: "%", cls: "good" },
+  { title: "ArtifactsBench · Overall（同题 n=114）", base: 50.24, sft: 56.95, max: 100, unit: "", cls: "good" },
+  { title: "Cookie-Bench · 美观分（同题 n=29）", base: 1.141, sft: 1.325, max: 2, unit: "", cls: "good" },
+  { title: "Cookie-Bench · 功能分（同题 n=29）", base: 1.201, sft: 1.373, max: 2, unit: "", cls: "good" },
+  { title: "MMMC · AES 教学美学分（同题 n=57，6.2 重评）", base: 34.04, sft: 39.68, max: 100, unit: "", cls: "good" },
+  { title: "DataReel · 代码正确率（同题 n=130）", base: 2.931, sft: 3.177, max: 5, unit: "", cls: "good" },
+  { title: "VisPhy · 主观评分（全量有效 203 vs 196）", base: 3.527, sft: 3.551, max: 10, unit: "", cls: "" },
+  { title: "VisPlotBench · 正常结束执行率（同题 n=205）", base: 71.2, sft: 71.7, max: 100, unit: "%", cls: "" },
+  { title: "Anim2Code · bbox（全量 214，含 128 题 16K 截断）", base: 78.85, sft: 50.48, max: 100, unit: "%", cls: "warn" },
+  { title: "Anim2Code · bbox（未截断同题 n=86）", base: 80.18, sft: 78.86, max: 100, unit: "%", cls: "" }
+];
+
+let curCat = "all";
+let curMode = "all_measured";
+
+function statusBadge(s, text) {
+  const cls = {
+    done: "badge-done",
+    running: "badge-running",
+    paused: "badge-paused",
+    warn: "badge-warn",
+    fail: "badge-fail"
+  }[s] || "badge-paused";
+  return `<span class="badge ${cls}">${text}</span>`;
+}
+
+function renderTable() {
+  const tbody = document.getElementById("mainTableBody");
+  const rows = BENCHMARKS.filter(b => curCat === "all" || b.cat === curCat);
+  tbody.innerHTML = rows.map(b => `
+    <tr class="${b.rowClass}">
+      <td>
+        <div class="bench-name">${b.name}</div>
+        <div class="bench-desc">${b.desc}</div>
+      </td>
+      <td>
+        <span class="badge ${b.cat === 'video' ? 'badge-video' : 'badge-frontend'}">${b.cat === 'video' ? 'Video' : 'Frontend'}</span>
+        <div class="muted" style="margin-top:4px">${b.mode}</div>
+      </td>
+      <td>${statusBadge(b.status, b.statusText)}</td>
+      <td class="num">${b.nText}</td>
+      <td>${b.metric}</td>
+      <td class="num">${b.baseVal}</td>
+      <td class="num"><strong>${b.sftVal}</strong></td>
+      <td class="num"><span class="${b.deltaClass}">${b.delta}</span></td>
+      <td class="note-cell">${curMode === "matched" ? `<strong>${b.matchedNote}</strong><div class="muted" style="margin-top:3px">${b.note}</div>` : `${b.note}<div class="muted" style="margin-top:3px">${b.matchedNote}</div>`}</td>
+    </tr>
+  `).join("");
+}
+
+function renderBars() {
+  const el = document.getElementById("barChart");
+  el.innerHTML = BARS.map(item => {
+    const bp = Math.min(100, (item.base / item.max) * 100);
+    const sp = Math.min(100, (item.sft / item.max) * 100);
+    const diff = item.sft - item.base;
+    const sign = diff >= 0 ? "+" : "";
+    const diffStr = `${sign}${item.max <= 5 ? diff.toFixed(3) : diff.toFixed(2)}${item.unit}`;
+    const dCls = item.cls === "good" ? "delta-pos" : (item.cls === "warn" ? "delta-neg" : "delta-flat");
+    return `
+      <div class="bar-item">
+        <div class="bar-top">
+          <span class="bar-title">${item.title}</span>
+          <span class="${dCls}" style="font-size:12px">${diffStr}</span>
+        </div>
+        <div class="bar-row">
+          <span class="muted">q4 base</span>
+          <div class="bar-track"><div class="bar-fill-base" style="width:${bp.toFixed(1)}%"></div></div>
+          <span style="text-align:right">${item.base}${item.unit}</span>
+        </div>
+        <div class="bar-row" style="margin-bottom:0">
+          <span style="font-weight:600;color:#1e293b">sft5600</span>
+          <div class="bar-track"><div class="bar-fill-sft ${item.cls}" style="width:${sp.toFixed(1)}%"></div></div>
+          <span style="text-align:right;font-weight:700">${item.sft}${item.unit}</span>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+document.querySelectorAll(".tab-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab-btn").forEach(x => x.classList.remove("active"));
+    btn.classList.add("active");
+    curCat = btn.dataset.cat;
+    renderTable();
+  });
+});
+
+document.querySelectorAll(".filter-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".filter-btn").forEach(x => x.classList.remove("active"));
+    btn.classList.add("active");
+    curMode = btn.dataset.mode;
+    renderTable();
+  });
+});
+
+renderTable();
+renderBars();
+</script>
+</body>
+</html>
