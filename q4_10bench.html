@@ -288,7 +288,7 @@
     </div>
     <div class="header-right">
       <a class="back-link" href="./index.html">← 返回 Design-Eval v2 总榜</a>
-      <span class="meta-pill">数据快照：2026-12-23 12:14 SGT</span>
+      <span class="meta-pill">数据快照：2026-12-23 13:26 SGT</span>
       <span class="meta-pill">对比模型：q4 base vs q4_deepseek_b3svg_200k_stage2_130k_step5600</span>
     </div>
   </header>
@@ -622,7 +622,7 @@
     <div class="card">
       <div class="card-header">
         <h2>6. VisPhy / DataReel / MMMC 细分指标</h2>
-        <div class="card-sub">VisPhy 已双模型全量完成；DataReel 与 MMMC 仍在持续收尾中</div>
+        <div class="card-sub">VisPhy 与 MMMC 已双模型全量完成；DataReel pairwise 对比持续收尾中</div>
       </div>
       <div class="table-scroll">
         <table>
@@ -654,41 +654,41 @@
               <td class="num"><span class="delta-pos">动态翻倍</span></td>
             </tr>
             <tr>
-              <td><strong>MMMC</strong> · AES（全量已评 / 同题 n=57）</td>
-              <td class="num">34.34 (107) / 34.04 (57)</td>
-              <td class="num"><strong>39.47</strong> (52) / <strong>39.68</strong> (57)</td>
-              <td class="num"><span class="delta-pos">+5.13 / +5.64</span></td>
+              <td><strong>MMMC</strong> · AES（全量 114/114 / 同题 n=113）</td>
+              <td class="num">34.21 (114) / 34.28 (113)</td>
+              <td class="num"><strong>39.04</strong> (114) / <strong>39.02</strong> (113)</td>
+              <td class="num"><span class="delta-pos">+4.83 / +4.74</span></td>
             </tr>
             <tr>
-              <td><strong>DataReel</strong> · 代码正确率（同题 n=130）</td>
-              <td class="num">2.931 (130)</td>
-              <td class="num"><strong>3.177</strong> (130)</td>
-              <td class="num"><span class="delta-pos">+0.246</span></td>
+              <td><strong>DataReel</strong> · 代码正确率（全量 274/158 · 同题 n=137）</td>
+              <td class="num">2.891 / 2.927 (137)</td>
+              <td class="num"><strong>3.158 / 3.153</strong> (137)</td>
+              <td class="num"><span class="delta-pos">+0.268 / +0.226</span></td>
             </tr>
             <tr>
-              <td>DataReel · 信息量 / 叙事质量（同题 n=130）</td>
-              <td class="num">2.731 / 3.315</td>
-              <td class="num"><strong>2.823 / 3.377</strong></td>
-              <td class="num"><span class="delta-pos">+0.092 / +0.062</span></td>
+              <td>DataReel · 信息量 / 叙事质量（同题 n=137）</td>
+              <td class="num">2.723 / 3.314</td>
+              <td class="num"><strong>2.810 / 3.358</strong></td>
+              <td class="num"><span class="delta-pos">+0.087 / +0.044</span></td>
             </tr>
             <tr>
               <td>DataReel · 字幕匹配 / 官方多智能体胜率</td>
-              <td class="num">2.677 / 46.0% (176)</td>
-              <td class="num">2.638 / <strong>47.1%</strong> (34)</td>
-              <td class="num"><span class="delta-flat">-0.039 / +1.0%</span></td>
+              <td class="num">2.672 / 46.8% (237)</td>
+              <td class="num">2.628 / <strong>49.4%</strong> (77)</td>
+              <td class="num"><span class="delta-flat">-0.044 / +2.5%</span></td>
             </tr>
           </tbody>
         </table>
       </div>
       <div class="section-pad muted">
-        注：MMMC 与 DataReel 的样本量仍在增长中；DataReel 初稿无法渲染数 Base 为 35、SFT 为 131，需待全部收尾后再做最终全量对比。
+        注：MMMC 双模型均已 114/114 全量完结（各自有 3 题大纲重试耗尽）；DataReel 的四项分已分别完成 274/158 条，初稿无法渲染数 Base 为 35、SFT 为 131，pairwise 对照胜率仍在收尾中。
       </div>
     </div>
   </div>
 
   <div class="footer-note">
     <strong>数据口径与评测合规说明：</strong>
-    1）本页所有数字均直接提取自 GCR 实机评测结果快照（<span class="code-pill">metric_summary.json</span> 与 <span class="code-pill">video_t2v_metric_summary.json</span>，截至 2026-12-23 12:14 SGT，记录错误数 = 0）。
+    1）本页所有数字均直接提取自 GCR 实机评测结果快照（<span class="code-pill">metric_summary.json</span>、<span class="code-pill">video_t2v_metric_summary.json</span> 与实盘评分文件，截至 2026-12-23 13:26 SGT，记录错误数 = 0）。
     2）<span class="code-pill">q4 base</span> 与 <span class="code-pill">q4 sft step5600</span> 均通过 SGLang 内核核验（无 PyTorch 退化）。
     3）<span class="code-pill">ArtifactsBench</span>、<span class="code-pill">Cookie-Bench</span>、<span class="code-pill">VisPlotBench</span> 因优先冲刺视频基准已于 08:00 SGT 暂停，页面同时提供严格同题子集对比以排除抽样顺序偏差。
     4）<span class="code-pill">Compass</span> 本页聚焦完整无缺失的纯文本生成视频轨道（T2V，718/718 全量完结）；<span class="code-pill">MMMC</span> 已于 10:13 SGT 归档旧 6.1 评分并全部使用 <span class="code-pill">gpt-6.2-sol</span> 重评。
@@ -750,19 +750,19 @@ const BENCHMARKS = [
   },
   {
     name: "MMMC",
-    desc: "长篇科普教学 Manim 动画生成（117 题，114 题可用）",
+    desc: "长篇科普教学 Manim 动画生成（117 题，双模型各 114 题可用）",
     cat: "video",
     mode: "分阶段生成",
-    status: "running",
-    statusText: "收尾中（6.2 重评）",
-    nText: "107 / 52",
+    status: "done",
+    statusText: "双模型全量完成（6.2）",
+    nText: "114 / 114",
     metric: "AES 美学教学综合分",
-    baseVal: "34.34",
-    sftVal: "39.47",
-    delta: "+5.13",
+    baseVal: "34.21",
+    sftVal: "39.04",
+    delta: "+4.83",
     deltaClass: "delta-pos",
-    note: "已切至 gpt-6.2-sol 全量重评且接入远端 Manim CPU 池，SFT 明显领先；learning_gain 两者接近（-0.118 vs -0.138）。",
-    matchedNote: "严格同题 n=57：Base 34.04 → SFT 39.68（+5.64 分）。",
+    note: "已切至 gpt-6.2-sol 完成双模型 114/114 全量重评（各有 3 题大纲重试耗尽），SFT 明显领先；learning_gain 两者接近（-0.116 vs -0.125）。",
+    matchedNote: "严格同题 n=113：Base 34.28 → SFT 39.02（+4.74 分）。",
     rowClass: ""
   },
   {
@@ -772,14 +772,14 @@ const BENCHMARKS = [
     mode: "分阶段生成",
     status: "running",
     statusText: "收尾中",
-    nText: "258 / 158",
+    nText: "274 / 158",
     metric: "代码正确 / 信息 / 叙事 (1–5)",
-    baseVal: "2.90 / 2.71 / 3.28",
+    baseVal: "2.89 / 2.70 / 3.28",
     sftVal: "3.16 / 2.82 / 3.37",
-    delta: "+0.26 / +0.11 / +0.09",
+    delta: "+0.27 / +0.11 / +0.08",
     deltaClass: "delta-pos",
-    note: "代码正确率、信息量与叙事质量全面提升；官方 pairwise 胜率 46.0% (n=176) vs 47.1% (n=34)。",
-    matchedNote: "严格同题 n=130：代码 2.931 → 3.177，信息 2.731 → 2.823，叙事 3.315 → 3.377。",
+    note: "代码正确率、信息量与叙事质量全面提升；官方 pairwise 胜率 46.8% (n=237) vs 49.4% (n=77)。",
+    matchedNote: "严格同题 n=137：代码 2.927 → 3.153，信息 2.723 → 2.810，叙事 3.314 → 3.358。",
     rowClass: ""
   },
   {
@@ -874,8 +874,8 @@ const BARS = [
   { title: "ArtifactsBench · Overall（同题 n=114）", base: 50.24, sft: 56.95, max: 100, unit: "", cls: "good" },
   { title: "Cookie-Bench · 美观分（同题 n=29）", base: 1.141, sft: 1.325, max: 2, unit: "", cls: "good" },
   { title: "Cookie-Bench · 功能分（同题 n=29）", base: 1.201, sft: 1.373, max: 2, unit: "", cls: "good" },
-  { title: "MMMC · AES 教学美学分（同题 n=57，6.2 重评）", base: 34.04, sft: 39.68, max: 100, unit: "", cls: "good" },
-  { title: "DataReel · 代码正确率（同题 n=130）", base: 2.931, sft: 3.177, max: 5, unit: "", cls: "good" },
+  { title: "MMMC · AES 教学美学分（全量 114/114，6.2 重评）", base: 34.21, sft: 39.04, max: 100, unit: "", cls: "good" },
+  { title: "DataReel · 代码正确率（同题 n=137）", base: 2.927, sft: 3.153, max: 5, unit: "", cls: "good" },
   { title: "VisPhy · 主观评分（全量有效 203 vs 196）", base: 3.527, sft: 3.551, max: 10, unit: "", cls: "" },
   { title: "VisPlotBench · 正常结束执行率（同题 n=205）", base: 71.2, sft: 71.7, max: 100, unit: "%", cls: "" },
   { title: "Anim2Code · bbox（全量 214，含 128 题 16K 截断）", base: 78.85, sft: 50.48, max: 100, unit: "%", cls: "warn" },
